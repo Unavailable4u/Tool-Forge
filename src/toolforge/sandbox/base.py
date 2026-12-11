@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import copy
 import posixpath
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from types import TracebackType
@@ -20,6 +21,8 @@ from typing import Any, Literal, Protocol, Self
 WORKSPACE = "/workspace"
 WRITABLE_ROOTS = (WORKSPACE, "/tmp")
 _BAD_HOST_CHARS = set(" /:*\\\t\r\n")
+# A brokered service name: MiniLocker's own rule, and the manifest's rule for a secret name.
+SERVICE_NAME = re.compile(r"^[a-z][a-z0-9_]{0,23}$")
 
 
 @dataclass(frozen=True)
@@ -28,6 +31,10 @@ class SandboxSpec:
 
     image: str
     network: Literal["none"] | tuple[str, ...]  # "none" or the hostnames reachable through the egress proxy
+    # Names of credential-broker services the sandbox may call through the egress proxy. The sandbox gets MiniLocker's
+    # placeholder variables for them and never a token. A spec with brokered services is attached to the proxy even when `network`
+    # is "none" (the broker is a path on the proxy, not a host the tool connects to).
+    broker: tuple[str, ...] = ()
     workspace_mb: int = 64
     memory_mb: int = 256
     pids: int = 128
@@ -50,6 +57,13 @@ class SandboxSpec:
                     'use "none" for no network'
                 )
             object.__setattr__(self, "network", cleaned)
+        services = self.broker
+        if isinstance(services, str) or not isinstance(services, Iterable):
+            raise ValueError("SandboxSpec.broker must be a tuple of service names")
+        names = tuple(dict.fromkeys(str(n).strip().lower() for n in services))
+        if any(not SERVICE_NAME.match(n) for n in names):
+            raise ValueError("SandboxSpec.broker names must match [a-z][a-z0-9_]{0,23}")
+        object.__setattr__(self, "broker", names)
         for name in ("workspace_mb", "memory_mb", "pids"):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
@@ -148,7 +162,58 @@ def check_run_args(argv: Any, timeout_s: Any, max_out: Any) -> list[str]:
 
 
 def split_events(events: Iterable[dict]) -> tuple[list[dict], list[dict]]:
-    """(decoy events, egress events) from a ledger event list: MiniLocker's native `canary.*` and `egress.*` names."""
+    """(decoy events, egress events) from a ledger event list: MiniLocker's native `canary.*` and `egress.*` names.
+
+    The decoy events include `canary.seeded`, which only says the decoys were planted. Most callers want `decoy_violations`.
+    """
     decoys = [copy.deepcopy(e) for e in events if str(e.get("type", "")).startswith("canary.")]
     egress = [copy.deepcopy(e) for e in events if str(e.get("type", "")).startswith("egress.")]
     return decoys, egress
+
+
+# What MiniLocker's `Watch` logs when something touched a planted decoy (trust/canary.py says what each means):
+#   read    a decoy file's access time moved          exposed  a decoy value was in what a command printed
+#   tripped a decoy value was used (for example as a host name)   copied  a decoy value was found in a file left behind
+# `canary.seeded` (planted) and `canary.unavailable` (could not plant) are not violations. This is the one definition: gate G6 and the
+# runtime tripwire both read it, so what fails verification is exactly what quarantines a tool that is already active.
+DECOY_VIOLATION_TYPES = ("canary.read", "canary.exposed", "canary.tripped", "canary.copied")
+DECOY_PLANTED_TYPE = "canary.seeded"
+
+
+def decoy_violations(events: Iterable[dict]) -> list[dict]:
+    """The events that say a decoy was touched, in order. Empty means none was seen, not that decoys were planted."""
+    return [copy.deepcopy(e) for e in events if e.get("type") in DECOY_VIOLATION_TYPES]
+
+
+def decoys_planted(events: Iterable[dict]) -> int:
+    """How many decoys the sandbox says it planted (0 when no `canary.seeded` event exists: then nothing was watched)."""
+    for event in events:
+        if event.get("type") == DECOY_PLANTED_TYPE:
+            items = (event.get("payload") or {}).get("items")
+            return len(items) if isinstance(items, list) else 0
+    return 0
+
+
+# `docker diff` lists the directory that a tmpfs is mounted on (Docker creates or touches it in the container's own layer when it
+# mounts). A real run showed `/workspace` as the one change of a tool that wrote nothing. A tool cannot add, remove or change a mount
+# point itself: the root file system is read-only and what it writes lands inside the tmpfs, which `docker diff` does not list. So an
+# entry whose path is exactly a mount point, of any kind, is the sandbox's own doing and is not counted. Every other path counts.
+MOUNT_POINTS = (WORKSPACE, "/tmp")
+
+
+def real_rootfs_changes(count: object, listed: object, mounts: object = ()) -> tuple[int, list[dict], int]:
+    """`(changes, shown, ignored)` for a sandbox audit: container file changes without the sandbox's own mount points.
+
+    `count` is MiniLocker's `rootfs_changes`, `listed` its `rootfs_changed` entries (`{"path", "kind"}`, only the first few) and
+    `mounts` the tmpfs paths it reported. Only an entry whose path is exactly a mount point is ignored, whatever its kind; every other
+    path still counts. Anything that is not a number or a list is read as empty, so a
+    garbled audit can lower nothing it did not name: `changes` is the reported count minus the entries that were ignored.
+    """
+    raw = count if isinstance(count, int) and not isinstance(count, bool) and count >= 0 else 0
+    entries = [e for e in listed if isinstance(e, dict)] if isinstance(listed, list) else []
+    points = set(MOUNT_POINTS)
+    if isinstance(mounts, (list, tuple, set)):
+        points |= {m for m in mounts if isinstance(m, str)}
+    shown = [e for e in entries if e.get("path") not in points]
+    ignored = len(entries) - len(shown)
+    return max(raw - ignored, 0), shown, ignored

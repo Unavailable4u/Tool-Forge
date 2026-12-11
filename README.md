@@ -9,9 +9,10 @@ into a registry where this agent, and any other MCP client, can find and reuse i
 sandbox, always, and carries a signed-off list of what it is allowed to touch.
 
 > Status: early development. In place so far: packaging, a command line entry point, typed configuration, the error model,
-> the tool package format, the registry, the sandbox layer on top of MiniLocker, the verification gates G1 to G4 and the MCP
-> server with its operator-only `promote`. The later gates, approvals, the builder and sessions are not built yet; the
-> sections below describe the design they will follow.
+> the tool package format, the registry, the sandbox layer on top of MiniLocker, the verification gates G1 to G4 and G6
+> (containment, with a Blast Radius report per tool), permissions that become the sandbox's network, operator approvals (G7),
+> brokered secrets, and the MCP server with its operator commands. The second-model gate (G5), the builder and sessions are
+> not built yet; the sections below describe the design they will follow.
 
 ## Design
 

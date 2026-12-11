@@ -40,11 +40,29 @@ summary of the declared permissions, the run id and whether the run resumed an e
 `toolforge promote` writes `forge.promoted` (with the operator's reason) to `ledgers/<tool>@<version>/operator.jsonl`, and `forge.deprecated` to the
 same file of the version that the promotion replaced. The actor is `operator`. Operator actions write to this same file.
 
+### Containment and Blast Radius events
+
+`toolforge quarantine` writes `forge.quarantined` and `toolforge release` writes `forge.released` (both with the operator's reason, actor
+`operator`) to the version's `operator.jsonl`; releasing also writes `forge.deprecated` to a sibling it displaced. The runtime tripwire writes
+`forge.quarantined` there too, with actor `forge`, the call id and the decoy labels, when a real call touches a decoy. G6 writes no event of its own
+beyond the usual `forge.gate.*` ones; the pipeline adds a Blast Radius report next to the ledgers, `blast-radius.json` (`report/blast_radius.py`).
+G6 runs with the network closed, so it does not measure egress; real calls do (see the approval events below).
+
+### Approval events
+
+A verified version that asks for network hosts or secrets moves to `pending_approval` and the pipeline writes `forge.approval.requested` to the
+verification ledger (with `approval_id`, the requested permissions, the skipped gates and the expiry). The request ends in one of two
+ways, each written to the version's `operator.jsonl`: `forge.approval.granted` (actor `operator`, with the reason), or
+`forge.approval.denied` (actor `operator` with the reason; actor `forge` for a timeout, a failed live example, or a brokered secret with no
+broker service; the payload says which). `toolforge approvals` is the only way to grant or deny; no MCP tool can.
+`forge.call.started` carries `network` (`none` or the declared hosts) and `secrets` (the declared service names), and `forge.call.finished`
+carries `real_secret_audit` (`clean`, `found` or `not_measured`). See `docs/approvals.md`.
+
 ### Call events
 
 Each call writes `forge.call.started` before its sandbox exists and `forge.call.finished` after it is gone, to
 `ledgers/<tool>@<version>/<call-id>.jsonl` (`ledgers/_dev/...` for `--dev-unverified`); the sandbox's own events go to the same chain
 while it is open. `started` carries the call id, tool label, `code_sha`, the SHA-256 and size of the arguments, the number and size
 of files, the limits and the network rule. `finished` carries `ok`, the error type, the host-measured `duration_ms`, `truncated`,
-`sandbox_timed_out`, `result_bytes` and the audit summary (`cleanup_ok`, `egress_attempts`, `decoy_events`). Argument values, file
+`sandbox_timed_out`, `result_bytes` and the audit summary (`cleanup_ok`, `egress_attempts`, `decoy_events`, `real_secret_audit`). Argument values, file
 names, results and output text never enter the ledger. A call that cannot write `started` does not run.

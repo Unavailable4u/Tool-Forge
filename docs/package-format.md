@@ -46,7 +46,7 @@ Unknown fields are rejected, so a typo is an error and not a silently ignored se
 | --- | --- |
 | `name` | `^[a-z][a-z0-9_]{2,40}$`; must not start with `forge_` or `tf_` (those belong to ToolForge). |
 | `version` | `MAJOR.MINOR.PATCH`: three whole numbers, no leading zeros, at most six digits each. No pre-release tags. |
-| `parent_version` | Optional, same form. The version this one replaces; it must be lower than `version`. Whether it is the currently active version is checked when the package is submitted, which is not available yet. |
+| `parent_version` | Optional, same form. The version this one replaces; it must be lower than `version`. Whether it is the currently active version is checked when the package is submitted. |
 | `description` | 20 to 600 characters after stripping. Plain text on one line: no control, invisible or line-separator characters. |
 | `when_to_use` | Optional, up to 300 characters, same text rules. Tells an agent when to pick this tool. |
 | `entrypoint` | `<relative .py path>:<function>`. The file must be in the package and parse, and the function must be defined at module top level with plain `def` (not `async`, not inside a class or an `if`, not an assignment). It is found by reading the syntax tree. |

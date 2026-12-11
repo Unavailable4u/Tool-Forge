@@ -1,6 +1,7 @@
-"""MiniLocker is imported in four named modules only, and never at module level, so `import toolforge` needs no Docker.
+"""MiniLocker is imported in five named modules only, and never at module level, so `import toolforge` needs no Docker.
 
-A new importer is added to ALLOWED_IMPORTERS on purpose, in the change that needs it.
+A new importer is added to ALLOWED_IMPORTERS on purpose, in the change that needs it. `report/blast_radius.py` is allowed because it
+reaches MiniLocker's report builder, which needs no Docker.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ ALLOWED_IMPORTERS = {
     "toolforge/sandbox/_ml_path.py",
     "toolforge/sandbox/minilocker_runner.py",
     "toolforge/ledger.py",
+    "toolforge/report/blast_radius.py",
     "toolforge/textsafety.py",
 }
 # Third-party packages that only a real sandbox needs; they are imported inside functions, never at module level.
