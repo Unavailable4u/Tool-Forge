@@ -8,9 +8,10 @@ for the job, it asks ToolForge to forge one. The tool is written, tested, attack
 into a registry where this agent, and any other MCP client, can find and reuse it. Every tool runs inside a hardened
 sandbox, always, and carries a signed-off list of what it is allowed to touch.
 
-> Status: early development. The project skeleton is in place: packaging, a command line entry point, typed
-> configuration, the error model, tests and continuous integration. The registry, the sandbox, the verification gates and
-> the MCP server are not built yet; the sections below describe the design they will follow.
+> Status: early development. In place so far: packaging, a command line entry point, typed configuration, the error model,
+> the tool package format, the registry, the sandbox layer on top of MiniLocker, the verification gates G1 to G4 and the MCP
+> server with its operator-only `promote`. The later gates, approvals, the builder and sessions are not built yet; the
+> sections below describe the design they will follow.
 
 ## Design
 
@@ -52,6 +53,25 @@ toolforge config
 
 Every setting is optional and has a default; `.env.example` lists them all. Copy it to `.env` to change one. No API key is
 needed to begin: a language model is only needed for the challenger gate and the builder.
+
+## Connect an MCP client
+
+`toolforge serve` runs the MCP server (stdio by default, `--transport http` for a local HTTP listener). After `toolforge submit <dir>`
+verifies a tool, the operator runs `toolforge promote <name>@<version> --reason "..."` to make it active. Setup, client
+configuration, and the security rules are in `docs/clients.md`.
+
+<!-- tools:begin -->
+| Tool | Input | Returns |
+| --- | --- | --- |
+| `forge_find` | `query: str`, `limit: int = 5` | ranked active tools with `confidence`, `uses`, `success_rate` (or null) and permissions |
+| `forge_describe` | `name: str`, `version: str | null` | the sanitised manifest, examples, status, lineage and gate summaries |
+| `forge_run` | `name: str`, `args: object`, `files: object | null` | the call result: `ok`, the fenced `output` or `error`, `stdout`, `stderr`, `flags` |
+| `forge_submit` | `package: {manifest, files}` | the verification report: status, gates with summaries and hints, `next_action` |
+| `forge_status` | `name: str`, `version: str | null` | status, `next_step`, gate summaries and approval state |
+| `forge_list` | `status: str | null` | versions with name, version, status and a short description (capped) |
+| `forge_recipe` | `kind: str` | the documentation text (v1 ships `package-format`) |
+| `forge_runtime_info` | none | Python version, runtime image, sandbox limits, preinstalled libraries (or null: not measured) |
+<!-- tools:end -->
 
 ## Repository layout
 

@@ -10,7 +10,7 @@ blobs/<sha256>.tar.gz     frozen packages, content addressed
 
 The registry stores facts and enforces the lifecycle. It never runs tool code, never writes ledgers (`transition` returns the
 event to append) and never decides who may call it: the MCP server must not expose its state-changing methods to an agent
-(until a server exists this is a rule, not a check). Versions are immutable and rows are never deleted.
+(the server package never calls them, and a test checks that it never imports `services.operator_actions`; beyond that this is a rule). Versions are immutable and rows are never deleted.
 """
 
 from __future__ import annotations

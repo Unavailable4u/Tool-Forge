@@ -94,11 +94,11 @@ covers the last 50 calls and is `None` ("not measured") until there are at least
 * **History lives in the ledger, not here.** The registry keeps the current status and `updated_at`, not a log of past moves. The
   event that `transition` returns is the history; if a caller fails to append it, that move leaves no trace but the new status.
 * **The registry cannot tell who "operator" is.** It accepts the string. The protection is meant to be that no MCP tool
-  reaches `transition`, `decide_approval` or `attach_blob`. No MCP server exists yet, so until one does this is a rule, not a check.
+  reaches `transition`, `decide_approval` or `attach_blob`. The MCP server does not call them, and a test checks that it never imports `services.operator_actions`; beyond that this is a rule, not a check.
 * **Search without FTS5 is cruder.** If this SQLite has no FTS5 when the database is created, search falls back to counting the
   query words found in each tool (scores between 0 and 1, logged once). Scores from the two back ends are not comparable. A database
   created without FTS5 keeps using the fallback even if SQLite is upgraded later.
 * **Blobs are not inspected, capped or garbage collected.** The store trusts the caller for what the bytes are and how big they
-  may be (a size cap belongs to the verification pipeline, which does not exist yet), and nothing deletes a blob.
+  may be (the build gate of the verification pipeline caps them before it stores one), and nothing deletes a blob.
 * **Local disk only.** SQLite's WAL mode does not work over network file systems. Writers wait at most 5 seconds for each other
   (across processes too) and then fail with `registry_busy`.
