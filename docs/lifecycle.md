@@ -24,4 +24,13 @@ stateDiagram-v2
 
 ## Event catalogue
 
-`forge.verifying`, `forge.rejected`, `forge.verified`, `forge.promoted`, `forge.approval.requested`, `forge.approval.granted`, `forge.approval.denied`, `forge.deprecated`, `forge.quarantined`, `forge.released`, `forge.rolled_back`.
+`forge.verifying`, `forge.rejected`, `forge.verified`, `forge.promoted`, `forge.approval.requested`, `forge.approval.granted`, `forge.approval.denied`, `forge.deprecated`, `forge.quarantined`, `forge.released`, `forge.rolled_back`, `forge.call.started`, `forge.call.finished`.
+
+### Call events
+
+Each call writes `forge.call.started` before its sandbox exists and `forge.call.finished` after it is gone, to
+`ledgers/<tool>@<version>/<call-id>.jsonl` (`ledgers/_dev/...` for `--dev-unverified`); the sandbox's own events go to the same chain
+while it is open. `started` carries the call id, tool label, `code_sha`, the SHA-256 and size of the arguments, the number and size
+of files, the limits and the network rule. `finished` carries `ok`, the error type, the host-measured `duration_ms`, `truncated`,
+`sandbox_timed_out`, `result_bytes` and the audit summary (`cleanup_ok`, `egress_attempts`, `decoy_events`). Argument values, file
+names, results and output text never enter the ledger. A call that cannot write `started` does not run.
