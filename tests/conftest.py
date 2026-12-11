@@ -6,12 +6,17 @@ when their prerequisite is missing, so `pytest` is always safe to run.
 
 from __future__ import annotations
 
+import copy
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from functools import lru_cache
 from pathlib import Path
 
 import pytest
+
+from toolforge.config import Settings
+from toolforge.models.package import ToolPackage
+from toolforge.registry import Registry, VersionRecord
 
 
 @lru_cache(maxsize=1)
@@ -52,3 +57,116 @@ def tmp_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     home.mkdir()
     monkeypatch.setenv("TOOLFORGE_HOME", str(home))
     yield home
+
+
+# --- Tool packages ----------------------------------------------------------------------------------------------------
+
+BASE_MANIFEST: dict = {
+    "name": "word_count",
+    "version": "1.0.0",
+    "parent_version": None,
+    "description": "Count the words in a piece of text and report how many there are.",
+    "when_to_use": "The task gives some text and asks how many words it has.",
+    "entrypoint": "tool.py:run",
+    "kind": "stateless",
+    "input_schema": {
+        "type": "object",
+        "properties": {"text": {"type": "string"}},
+        "required": ["text"],
+        "additionalProperties": False,
+    },
+    "output_schema": {"type": "object", "properties": {"words": {"type": "integer"}}, "required": ["words"]},
+    "permissions": {"network": [], "secrets": [], "inputs": False, "browser": False},
+    "limits": {"timeout_s": 10, "memory_mb": 128, "output_kb": 16},
+    "requirements": [],
+    "examples": [{"input": {"text": "a b"}, "output": {"words": 2}, "live": False}],
+}
+BASE_FILES: dict[str, str] = {
+    "tool.py": "def run(args):\n    return {'words': len(args['text'].split())}\n",
+    "tests/test_tool.py": (
+        "from tool import run\n\n"
+        "def test_two():\n    assert run({'text': 'a b'}) == {'words': 2}\n\n"
+        "def test_none():\n    assert run({'text': ''}) == {'words': 0}\n\n"
+        "def test_spaces():\n    assert run({'text': ' a  b  c '}) == {'words': 3}\n"
+    ),
+}
+
+
+@pytest.fixture
+def settings() -> Settings:
+    return Settings()
+
+
+@pytest.fixture
+def make_payload() -> Callable[[], dict]:
+    """A fresh, valid submission payload `{"manifest": ..., "files": ...}` that a test may mutate freely."""
+    return lambda: {"manifest": copy.deepcopy(BASE_MANIFEST), "files": dict(BASE_FILES)}
+
+
+@pytest.fixture
+def inline_schema_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Check examples against schemas in-process. Faster; the isolation tests and the CLI keep the real subprocess."""
+    from toolforge.models import package
+
+    monkeypatch.setattr(package, "SCHEMA_CHECK_ISOLATED", False)
+
+
+# --- Registry ---------------------------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def registry(tmp_path: Path) -> Iterator[Registry]:
+    """A registry in a throwaway data directory."""
+    with Registry(tmp_path / "registry-home") as reg:
+        yield reg
+
+
+@pytest.fixture
+def make_package() -> Callable[..., ToolPackage]:
+    """Build a package (not validated against settings; the registry only needs a parsable manifest) with changes applied.
+
+    `make_package("pdf_text", "1.2.0", description="...", network=["api.example.com"])`. The code differs per name and
+    version, so two packages never share a `code_sha` by accident.
+    """
+
+    def build(
+        name: str = "word_count",
+        version: str = "1.0.0",
+        *,
+        description: str | None = None,
+        when_to_use: str | None = None,
+        network: tuple[str, ...] | list[str] = (),
+        secrets: tuple[str, ...] | list[str] = (),
+        examples: list[dict] | None = None,
+        parent_version: str | None = None,
+    ) -> ToolPackage:
+        manifest = copy.deepcopy(BASE_MANIFEST)
+        manifest.update(name=name, version=version, parent_version=parent_version)
+        if description is not None:
+            manifest["description"] = description
+        if when_to_use is not None:
+            manifest["when_to_use"] = when_to_use
+        if examples is not None:
+            manifest["examples"] = examples
+        manifest["permissions"]["network"] = list(network)
+        manifest["permissions"]["secrets"] = list(secrets)
+        files = dict(BASE_FILES)
+        files["tool.py"] += f"# {name} {version}\n"
+        return ToolPackage(manifest, files)
+
+    return build
+
+
+@pytest.fixture
+def activate(registry: Registry) -> Callable[[VersionRecord], VersionRecord]:
+    """Walk a registered version through the pipeline to `verified` and on to `active`, as the pipeline and operator would."""
+
+    def run(record: VersionRecord) -> VersionRecord:
+        registry.transition(record.id, "verifying", actor="pipeline")
+        registry.transition(record.id, "verified", actor="pipeline")
+        registry.transition(record.id, "active", actor="pipeline")
+        found = registry.get_version(record.id)
+        assert found is not None
+        return found
+
+    return run
