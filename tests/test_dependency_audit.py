@@ -33,6 +33,8 @@ DECLARED_NOT_IMPORTED = {
     "docker": "the optional `sandbox` extra: MiniLocker imports it",
     "pytest": "development tool",
     "ruff": "development tool",
+    "uv": "development tool: writes the hashed locks",
+    "pip-audit": "development tool: the weekly vulnerability audit",
     "setuptools": "build backend",
 }
 LICENCE_OK = ("MIT", "BSD", "Apache", "ISC", "PSF", "MPL-2.0", "Python-2.0", "Unlicense")
@@ -46,7 +48,7 @@ def _requirement_lines() -> list[tuple[str, str]]:
     return found
 
 
-def PROJECT_EXTRAS() -> dict[str, list[str]]:  # noqa: N802
+def PROJECT_EXTRAS() -> dict[str, list[str]]:
     return PYPROJECT["project"].get("optional-dependencies", {})
 
 

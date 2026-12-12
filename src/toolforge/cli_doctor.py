@@ -6,23 +6,26 @@ A check returns a `CheckResult`; one marked `required` that fails makes the exit
 warning. A check that raises is reported as failed, never as a traceback.
 
 Doctor only reads, except for `--clean`, which removes containers labelled `minilocker=sandbox` that are older than 10 minutes.
-It never starts a container and never pulls an image. Proven by `tests/test_cli_doctor.py`, which uses a faked Docker client.
+It never starts a container and never pulls an image. Proven by `tests/test_cli_doctor.py`, which uses a faked Docker client, and, for
+the image pin check, by `tests/test_doctor_image_pins.py`.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import sqlite3
 import sys
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Literal
 
 from toolforge import textsafety
 from toolforge.config import RUNTIME_IMAGE, Settings, load_settings
-from toolforge.errors import SandboxUnavailable
+from toolforge.errors import SandboxUnavailable, ToolForgeError
 from toolforge.sandbox import _ml_path
 
 Status = Literal["ok", "warn", "fail", "skip"]
@@ -48,6 +51,9 @@ class DoctorEnv:
     clean: bool = False
     client_factory: Callable[[], Any] | None = None
     now: Callable[[], float] = time.time
+    checkout: Path | None = (
+        None  # the repository to look at for image pins; the one this package was installed from when None
+    )
     _client: Any = None
     _client_error: SandboxUnavailable | None = None
 
@@ -119,7 +125,7 @@ def check_docker(env: DoctorEnv) -> CheckResult:
         return CheckResult("fail", exc.message, exc.hint)
     try:
         engine = str((client.version() or {}).get("Version", "")).strip()
-    except Exception:
+    except Exception:  # noqa: BLE001 (sandbox boundary: a Docker version that cannot be read is blank)
         engine = ""
     return CheckResult("ok", f"Docker daemon reachable{f' (engine {engine})' if engine else ''}")
 
@@ -132,7 +138,7 @@ def check_runtime_image(env: DoctorEnv) -> CheckResult:
         return CheckResult("skip", "needs a reachable Docker daemon")
     try:
         found = client.images.get(image)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 (sandbox boundary: Docker errors are told apart by type name and reported)
         if type(exc).__name__ == "ImageNotFound":
             if (
                 image == RUNTIME_IMAGE
@@ -183,17 +189,41 @@ def check_proxy_image(env: DoctorEnv) -> CheckResult:
     try:
         client.images.get(PROXY_IMAGE)
         return CheckResult("ok", f"{PROXY_IMAGE} (egress proxy) present")
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 (sandbox boundary: Docker errors are told apart by type name and reported)
         if type(exc).__name__ != "ImageNotFound":
             return CheckResult("skip", f"could not look up {PROXY_IMAGE}: {type(exc).__name__}")
     try:
         client.images.get_registry_data(PROXY_IMAGE)
-    except Exception:
+    except Exception:  # noqa: BLE001 (sandbox boundary: an unreachable registry is a skip, whatever the SDK raised)
         return CheckResult(
             "skip",
             f"{PROXY_IMAGE} (egress proxy) is not present and the registry was not reachable: offline?",
         )
     return CheckResult("ok", f"{PROXY_IMAGE} (egress proxy) is not present but can be pulled")
+
+
+def check_image_pins(env: DoctorEnv) -> CheckResult:
+    """Does every base image the Dockerfiles and the compose file name carry a digest? Reads the files only: nothing is pulled."""
+    from toolforge import cli_images
+
+    root = env.checkout if env.checkout is not None else cli_images.repo_root()
+    if not (root / cli_images.DIGESTS_FILE).is_file():
+        return CheckResult(
+            "skip", "not running from a repository checkout, so there are no Dockerfiles to look at"
+        )
+    try:
+        uses = cli_images.scan_uses(root)
+    except ToolForgeError as exc:
+        return CheckResult("warn", f"could not read the image references: {exc.message}", exc.hint)
+    images = {use.reference.tagged for use in uses}
+    loose = sorted({use.reference.tagged for use in uses if not use.reference.pinned})
+    if loose:
+        return CheckResult(
+            "warn",
+            f"{len(loose)} of {len(images)} base images are named by tag only, so a rebuild can pick up a newer one: {', '.join(loose)}",
+            "pin them once (needs Docker and the network): toolforge images pin, then commit images/digests.json and the files it rewrote",
+        )
+    return CheckResult("ok", f"all {len(images)} base images are pinned by digest")
 
 
 def _age_seconds(container: Any, now: float) -> float | None:
@@ -225,7 +255,7 @@ def _session_view(env: DoctorEnv) -> tuple[set[str], list[Any]]:
     try:
         with Registry.from_settings(env.settings) as registry:
             rows = registry.list_sessions(state="open", limit=1000)
-    except Exception:
+    except (ToolForgeError, sqlite3.Error, OSError, ValueError):
         return set(), []
     now = env.now()
     live = {str(r.box) for r in rows if r.box and not r.orphaned(now)}
@@ -244,8 +274,8 @@ def _mark_lost(env: DoctorEnv, orphans: list[Any]) -> None:
                     "its server process was gone; the container was removed by doctor",
                     now=env.now(),
                 )
-    except Exception:
-        pass
+    except (ToolForgeError, sqlite3.Error, OSError, ValueError):
+        pass  # best effort: a registry that cannot be written leaves the row for the server's own reaper
 
 
 def check_leftovers(env: DoctorEnv) -> CheckResult:
@@ -259,7 +289,7 @@ def check_leftovers(env: DoctorEnv) -> CheckResult:
             for c in client.containers.list(all=True, filters={"name": "minilocker-"})
             if str(c.name).startswith("minilocker-")
         ]
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 (sandbox boundary: a container list that fails is a warning)
         return CheckResult("warn", f"could not list containers: {type(exc).__name__}")
     now = env.now()
     sandboxes = [c for c in found if (getattr(c, "labels", None) or {}).get("minilocker") == "sandbox"]
@@ -290,7 +320,7 @@ def check_leftovers(env: DoctorEnv) -> CheckResult:
             try:
                 container.remove(force=True)
                 removed.append(str(container.name))
-            except Exception:
+            except Exception:  # noqa: BLE001 (sandbox boundary: a container that will not go is reported as failed)
                 failed.append(str(container.name))
         if failed:
             return CheckResult(
@@ -415,6 +445,7 @@ CHECKS: list[Check] = [
     Check("runtime image", False, check_runtime_image),
     Check("minilocker", True, check_minilocker),
     Check("egress proxy image", False, check_proxy_image),
+    Check("image pins", False, check_image_pins),
     Check("leftover containers", False, check_leftovers),
     Check("data directory", True, check_data_dir),
     Check("challenger model", False, check_challenger),
@@ -427,7 +458,7 @@ def run_checks(env: DoctorEnv, checks: Sequence[Check] | None = None) -> list[tu
     for check in CHECKS if checks is None else checks:
         try:
             result = check.run(env)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 (fail closed: a check that crashes is a failed check)
             result = CheckResult("fail", f"the check crashed: {type(exc).__name__}: {str(exc)[:160]}")
         if result.status == "fail" and not check.required:
             result = replace(result, status="warn")

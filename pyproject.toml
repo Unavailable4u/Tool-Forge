@@ -33,6 +33,8 @@ sandbox = [
 dev = [
     "pytest==9.2.0",
     "ruff==0.17.5",
+    "uv==0.13.9",  # writes the hashed lock (docs/DEPENDENCIES.md, "The lock")
+    "pip-audit==2.10.1",  # the weekly vulnerability audit (.github/workflows/audit.yml)
 ]
 
 [project.scripts]
@@ -53,13 +55,33 @@ target-version = "py312"
 extend-exclude = ["*.md", "third_party"]
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F", "I"]
+# S is bandit, B is bugbear, BLE is blind-except, RUF100 is a `noqa` that silences nothing. There is no global ignore. A finding is
+# fixed, or silenced on its own line as `# noqa: <code> (reason)`; tests/test_lint_config.py checks both.
+select = ["E4", "E7", "E9", "F", "I", "S", "B", "BLE", "RUF100"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests: pytest is written with `assert` (S101); the made-up tokens that tests send and then look for are not passwords (S105, S106);
+# and `/tmp` paths in tests name directories inside a sandbox, or inputs a check must refuse (S108).
+"tests/**" = ["S101", "S105", "S106", "S108"]
+# The tests inside the example tool packages and the demo fixture are pytest tests too. Only `assert` is allowed there, and it is allowed
+# here rather than line by line because those files are part of a package whose hash identifies its content.
+"examples/toolpacks/*/tests/*.py" = ["S101"]
+"demo/fixtures/*/tests/*.py" = ["S101"]
+# The challenger corpus is labelled data: each pair's tests use `assert` (S101), and some tools use `random` on purpose, one of
+# them as the planted defect (S311). Silencing these line by line would put a comment beside the planted change, where G5 reads it.
+"bench/challenger/corpus/*/tests.py" = ["S101"]
+"bench/challenger/corpus/*/[ab].py" = ["S311"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # The repository root, so tests can import the `bench` package, which is run from a checkout and is not installed.
 pythonpath = ["."]
 addopts = "-ra"
+# An object that is garbage collected without being closed (a socket, a transport, a file) raises inside its finalizer, where nothing
+# can catch it, and pytest reports it against whichever test happens to be running. That is a leak to fix, not a warning to read.
+filterwarnings = [
+    "error::pytest.PytestUnraisableExceptionWarning",
+]
 markers = [
     "docker: needs a Docker daemon (skipped automatically when none answers)",
     "llm: needs a configured OpenAI-compatible endpoint (TOOLFORGE_LLM_BASE_URL)",

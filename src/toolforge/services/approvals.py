@@ -51,11 +51,13 @@ PLAN_LINE_CHARS = 800  # one plan step in a request: two strings of 300 characte
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"  # `registry.db.utc_now`
 
 EGRESS_LIMITS = (
-    "The egress proxy has one allowlist for every tool that runs on it, so while this tool runs it can reach any host that was "
-    "approved for any tool, not only the hosts listed here.",
+    "The egress proxy runs one allowlist at a time: while this tool runs it holds exactly the hosts listed here (and the services "
+    "listed), shared only with runs that have the identical set. A run that needs different hosts waits for the proxy, and nothing "
+    "carries over from an earlier run.",
     "MiniLocker's proxy also lets through the subdomains of an allowed host (an approved example.org allows www.example.org).",
-    "A brokered secret is reachable by every sandbox on the same proxy, because the proxy cannot tell sandboxes apart. The sandbox "
-    "never holds the token; the token's own scope is the limit of what a misbehaving tool can do with it.",
+    "A brokered secret is reachable by every sandbox on the same proxy (runs with the identical set of hosts and services), because "
+    "the proxy cannot tell sandboxes apart. The sandbox never holds the token; the token's own scope is the limit of what a "
+    "misbehaving tool can do with it.",
 )
 
 # Added to a request for a browser plan: what an operator must know before letting a plan open pages.
@@ -147,9 +149,7 @@ def default_brokers(settings: Settings | None = None) -> tuple[dict[str, str], s
         from toolforge.sandbox.minilocker_runner import broker_service_hosts
 
         return broker_service_hosts(settings), None
-    except (
-        Exception
-    ) as exc:  # no MiniLocker, no Docker SDK: nothing can be brokered, and that is a result, not a crash
+    except Exception as exc:  # noqa: BLE001 (sandbox boundary: nothing can be brokered, and that is a result, not a crash)
         return {}, f"the broker configuration could not be read: {type(exc).__name__}"
 
 
@@ -316,7 +316,7 @@ def _stored_blast_radius(settings: Settings, label: str) -> dict[str, Any]:
     try:
         document, problem = blast_radius.load_stored(settings, label)
         return blast_radius.summarize(document) if document else blast_radius.missing_summary(problem)
-    except Exception as exc:  # a report that cannot be read is shown as missing: it must not stop a request from being opened
+    except Exception as exc:  # noqa: BLE001 (fail closed: a stored report that cannot be used is shown as missing, never hides the request)
         return blast_radius.missing_summary(f"the stored report could not be read ({type(exc).__name__})")
 
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from toolforge.errors import ConfigError
@@ -17,6 +17,9 @@ from toolforge.errors import ConfigError
 ENV_PREFIX = "TOOLFORGE_"
 # The image tool sandboxes run in by default: built locally from images/runtime/ by `toolforge images build`, never pulled.
 RUNTIME_IMAGE = "toolforge-runtime:py312"
+# How long a call that needs a different egress allowlist than the one running waits for the proxy to be free, in seconds.
+EGRESS_WAIT_DEFAULT_S = 20
+EGRESS_WAIT_MAX_S = 300
 
 
 class Settings(BaseSettings):
@@ -34,6 +37,10 @@ class Settings(BaseSettings):
     # ToolForge itself runs in a container, where a bind mount would name a path that does not exist on the Docker host. The image must
     # hold the `minilocker` package (the compose file's image does). Empty means the default: python:3.12-slim and a bind mount.
     egress_proxy_image: str = ""
+    # The egress proxy has one allowlist, so a call that needs a different set of hosts or brokered services than the proxy is
+    # running waits (first in, first out) for the runs using it to finish, then the proxy restarts with exactly that set. This is how
+    # long it waits before failing with "egress is busy". 0 fails at once. Calls with the identical set never wait.
+    egress_wait_s: int = Field(EGRESS_WAIT_DEFAULT_S, ge=0, le=EGRESS_WAIT_MAX_S)
     runtime_image: str = RUNTIME_IMAGE
     build_allow: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["pypi.org", "files.pythonhosted.org"]
@@ -42,11 +49,18 @@ class Settings(BaseSettings):
     default_timeout_s: int = Field(20, gt=0)
     default_memory_mb: int = Field(256, gt=0)
     max_concurrent_verifications: int = Field(2, gt=0)
+    # Gate G3's mutation step (docs/verification.md): how many small changes to a tool's entrypoint module its tests are run against
+    # (0 turns the step off), and the share of them the tests must notice (0 means the step only reports and never fails the gate).
+    mutants_per_tool: int = Field(24, ge=0, le=100)
+    min_mutation_score: float = Field(0.0, ge=0.0, le=1.0)
 
     # Behaviour
     auto_promote: bool = True
     runtime_decoys: bool = True
     expose_direct: bool = False
+    # MCP resources (`toolforge://tools/{name}`, `toolforge://recipes/{kind}`) and prompts (`forge_workflow`, `forge_tool_help`). Off by default:
+    # a client that does not use them sees neither.
+    expose_resources: bool = False
     approval_timeout_s: int = Field(900, gt=0)
     log_level: str = "INFO"
 
@@ -74,6 +88,10 @@ class Settings(BaseSettings):
     session_ttl_s: int = Field(900, ge=1)
     session_max_s: int = Field(3600, ge=1)
     max_sessions: int = Field(4, ge=1, le=64)
+    # Demand signals (docs/registry.md): `forge_find` searches that found nothing usable are kept for the operator for this many days
+    # (0 keeps nothing and records nothing), and at most this many distinct needs are kept (the stalest and rarest go first).
+    demand_retention_days: int = Field(90, ge=0, le=3650)
+    demand_max_rows: int = Field(2000, ge=1, le=100_000)
 
     # Declarative tool chains (optional, docs/CHAINS.md): off by default. A chain runs at most `chain_max_steps` verified, network-free,
     # secret-free tools in order (the hard ceiling is 8, `services.chain.HARD_MAX_STEPS`), and no step may start after `chain_total_seconds`.
@@ -121,6 +139,14 @@ class Settings(BaseSettings):
         if level not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
             raise ValueError("must be one of DEBUG, INFO, WARNING, ERROR, CRITICAL")
         return level
+
+    @field_validator("min_mutation_score", mode="after")
+    @classmethod
+    def _a_minimum_needs_mutants(cls, value: float, info: ValidationInfo) -> float:
+        """A required score with the step turned off would read as enforced while nothing is measured."""
+        if value > 0 and info.data.get("mutants_per_tool") == 0:
+            raise ValueError("a minimum above 0 needs TOOLFORGE_MUTANTS_PER_TOOL above 0")
+        return value
 
     # The challenger falls back to the builder's configuration.
     @property

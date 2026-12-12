@@ -36,6 +36,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from toolforge import textsafety
 from toolforge.errors import SandboxError, SandboxUnavailable
+from toolforge.errors import ValidationError as PackageInvalid
 from toolforge.registry import lifecycle
 from toolforge.services import approvals
 
@@ -93,8 +94,10 @@ _GATE_TEXT: tuple[tuple[str, str, str, str, str], ...] = (
     (
         "G3",
         "Self-tests",
-        "Runs the tool's own tests and its manifest examples in a sandbox with no network, then checks that the tests really check something.",
-        "Tests that fail, examples whose answer is wrong, and tests that would still pass if the tool returned nothing.",
+        "Runs the tool's own tests and its manifest examples in a sandbox with no network, then checks that the tests really check something. "
+        "It also measures how many small changes to the tool's code the tests notice.",
+        "Tests that fail, examples whose answer is wrong, and tests that would still pass if the tool returned nothing. The share of small "
+        "changes the tests notice is reported, and rejects a tool only when the operator requires a minimum.",
         "A suite made only of `assert True` still passes when the tool returns nothing, so it is rejected.",
     ),
     (
@@ -377,7 +380,7 @@ class _RunLedger:
 def permission_summary(package: ToolPackage) -> dict[str, Any]:
     try:
         permissions = package.manifest.permissions
-    except Exception:
+    except PackageInvalid:
         return {}
     return {
         "network_hosts": len(permissions.network),
@@ -596,7 +599,7 @@ class Pipeline:
     def _asks_permissions(package: ToolPackage) -> bool:
         try:
             return approvals.asks_for_permissions(package.manifest.model_dump(mode="json"))
-        except Exception:
+        except PackageInvalid:
             return False
 
     def _hand_over(
@@ -606,7 +609,7 @@ class Pipeline:
         append: Callable[[str, dict[str, Any]], None],
     ) -> tuple[str, dict[str, Any], str]:
         """G7: open the approval request of a verified version. Returns `(status, approval info, next action)`."""
-        assert self._approval is not None
+        assert self._approval is not None  # noqa: S101 (type narrowing: G7 is reached only with an approval service)
         requested = self._approval.request(record, [r.as_dict() for r in reports], append)
         info = {"id": requested.approval_id, "state": requested.state}
         if requested.state == "denied":
@@ -803,14 +806,14 @@ class Pipeline:
     def _name(package: ToolPackage) -> str:
         try:
             return package.manifest.name
-        except Exception:
+        except PackageInvalid:
             return ""
 
     @staticmethod
     def _version(package: ToolPackage) -> str:
         try:
             return package.manifest.version
-        except Exception:
+        except PackageInvalid:
             return ""
 
     def _label(self, package: ToolPackage) -> str:
@@ -823,7 +826,7 @@ class Pipeline:
             return record.code_sha
         try:
             return package.code_sha
-        except Exception:
+        except PackageInvalid:
             return ""
 
 

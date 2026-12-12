@@ -326,7 +326,9 @@ def test_egress_events_are_logged_once_each_in_order(tmp_path: Path) -> None:
     manager.events.append({"ts": 2.5, "host": "evil.test", "decision": "blocked", "port": 443})
     handle.run(["curl", "y"], 5, 100)
     summary = handle.close()
-    logged = [e for e in handle.events() if e["type"].startswith("egress.")]
+    logged = [
+        e for e in handle.events() if e["type"].startswith("egress.") and e["type"] != "egress.reconfigured"
+    ]
     assert [e["type"] for e in logged] == [
         "egress.allowed",
         "egress.blocked",
@@ -570,7 +572,7 @@ def test_concurrent_opens_get_their_own_boxes_and_the_pool_count_balances(tmp_pa
                 spec(tmp_path, network=("example.com",), ledger_path=str(tmp_path / f"{n}.jsonl"))
             )
             handles.append(handle)
-        except BaseException as exc:  # pragma: no cover - would fail the assertion below
+        except BaseException as exc:  # noqa: BLE001 (the test records whatever was raised and asserts on it)
             errors.append(exc)
 
     threads = [threading.Thread(target=work, args=(n,)) for n in range(8)]

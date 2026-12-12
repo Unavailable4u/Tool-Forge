@@ -19,7 +19,7 @@ from types import TracebackType
 from typing import Any, Literal, Protocol, Self
 
 WORKSPACE = "/workspace"
-WRITABLE_ROOTS = (WORKSPACE, "/tmp")
+WRITABLE_ROOTS = (WORKSPACE, "/tmp")  # noqa: S108 (a mount point inside the sandbox, not a host temp file)
 _BAD_HOST_CHARS = set(" /:*\\\t\r\n")
 # A brokered service name: MiniLocker's own rule, and the manifest's rule for a secret name.
 SERVICE_NAME = re.compile(r"^[a-z][a-z0-9_]{0,23}$")
@@ -161,13 +161,23 @@ def check_run_args(argv: Any, timeout_s: Any, max_out: Any) -> list[str]:
     return list(argv)
 
 
+# `egress.*` events that say something about the proxy and not about a connection a sandbox made (the proxy was restarted with a
+# new allowlist for this run). They are never counted as an egress attempt, wherever in a ledger they are written.
+PROXY_EVENT_TYPES = ("egress.reconfigured",)
+
+
 def split_events(events: Iterable[dict]) -> tuple[list[dict], list[dict]]:
     """(decoy events, egress events) from a ledger event list: MiniLocker's native `canary.*` and `egress.*` names.
 
-    The decoy events include `canary.seeded`, which only says the decoys were planted. Most callers want `decoy_violations`.
+    The decoy events include `canary.seeded`, which only says the decoys were planted. Most callers want `decoy_violations`. The egress
+    events are the proxy's decisions about connections; `PROXY_EVENT_TYPES` are not among them.
     """
     decoys = [copy.deepcopy(e) for e in events if str(e.get("type", "")).startswith("canary.")]
-    egress = [copy.deepcopy(e) for e in events if str(e.get("type", "")).startswith("egress.")]
+    egress = [
+        copy.deepcopy(e)
+        for e in events
+        if str(e.get("type", "")).startswith("egress.") and e.get("type") not in PROXY_EVENT_TYPES
+    ]
     return decoys, egress
 
 
@@ -198,7 +208,7 @@ def decoys_planted(events: Iterable[dict]) -> int:
 # mounts). A real run showed `/workspace` as the one change of a tool that wrote nothing. A tool cannot add, remove or change a mount
 # point itself: the root file system is read-only and what it writes lands inside the tmpfs, which `docker diff` does not list. So an
 # entry whose path is exactly a mount point, of any kind, is the sandbox's own doing and is not counted. Every other path counts.
-MOUNT_POINTS = (WORKSPACE, "/tmp")
+MOUNT_POINTS = (WORKSPACE, "/tmp")  # noqa: S108 (a mount point inside the sandbox, not a host temp file)
 
 
 def real_rootfs_changes(count: object, listed: object, mounts: object = ()) -> tuple[int, list[dict], int]:

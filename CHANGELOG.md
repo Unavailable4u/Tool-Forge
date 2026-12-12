@@ -14,8 +14,8 @@ inside a sandbox.
   through one state machine (`submitted`, `verifying`, `verified`, `active`, `quarantined` and the rest) in a SQLite registry with frozen
   blobs.
 * **Six gates, then a person.** G1 static check, G2 build from wheels only, G3 the tool's own tests and examples, G4 schema fuzz, G5 an
-  independent challenger model, G6 containment with planted decoy credentials; G7 is the operator's approval for network hosts and secrets
- . A gate that cannot run is skipped, never passed.
+  independent challenger model, G6 containment with planted decoy credentials; G7 is the operator's approval for network hosts and secrets.
+  A gate that cannot run is skipped, never passed.
 * **Sandboxes by MiniLocker.** Tool code runs in hardened Docker containers through one adapter to a pinned MiniLocker commit.
 * **An MCP server** with 14 tools (15 with the optional chain tool), over stdio or HTTP with a bearer token; nothing in it can approve,
   promote, release, roll back or delete.
@@ -25,6 +25,25 @@ inside a sandbox.
 * **Measuring and showing.** The Forge Attack Lab (hostile authors against a real server), the benchmark harness, an operator
   dashboard, a scripted demo with a recording, a landing site and a guided tour of the recording.
 * **Optional:** portable signed bundles with provenance and declarative tool chains.
+
+### Test strength, demand signals and code hardening
+
+* The fast CI job runs the unit tests on Python 3.12, 3.13 and 3.14; the full job stays on 3.12, the runtime image's Python. The README says
+  "3.12 or newer; CI runs 3.12, 3.13 and 3.14", and a test compares that sentence with the workflow.
+* An unraisable exception (an object finalized without being closed) now fails a test run instead of printing a warning. The test
+  suite's Docker probe closed no client, which is the one such leak the unit tests could cause on a machine with Docker.
+* `tests/test_sleep_rule.py` fails when a unit test sleeps on the wall clock; the six waits that remain are listed with their reasons.
+* Gate G3 changes the tool's code in small ways and reports how many of the changes its tests notice (the mutation score). The builder and
+  the repair service show the model the changes that went unnoticed. Advisory unless `TOOLFORGE_MIN_MUTATION_SCORE` is above 0;
+  `TOOLFORGE_MUTANTS_PER_TOOL=0` turns it off. G3 may now take up to 480 seconds.
+* Demand signals: a `forge_find` that finds nothing, or only low-confidence matches, is counted (cleaned query, never one with
+  secret-shaped text, no caller identity) so the operator can see which tools agents want: `toolforge wanted` and the dashboard's
+  Wanted page. Agents cannot read it, and their `forge_find` reply does not change. `TOOLFORGE_DEMAND_RETENTION_DAYS` (90; 0 turns it
+  off) and `TOOLFORGE_DEMAND_MAX_ROWS` (2000) bound what is kept.
+* Ruff's security (`S`), bugbear (`B`), blind-except (`BLE`) and unused-`noqa` (`RUF100`) rules are on. Every silenced security or
+  blind-except finding under `src/` gives its reason on the line.
+* Sixteen broad exception handlers now catch only what can occur.
+* `tests/test_security_patterns.py` fails on a handful of dangerous patterns anywhere under `src/`.
 
 ### Added in this release
 

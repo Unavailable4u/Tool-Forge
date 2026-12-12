@@ -67,7 +67,7 @@
       "name": "HTTP APIs",
       "how": "Tools that declare the hosts they call. Their tests use mocked replies. A live call waits until an operator approves those exact hosts, and tokens are brokered, never handed to the tool.",
       "chip": "built",
-      "limit": "One egress allowlist is shared by every tool. Live calls need Docker and the egress proxy."
+      "limit": "One egress allowlist at a time: runs that need different hosts take turns. Live calls need Docker and the egress proxy."
     },
     {
       "name": "Web pages",
