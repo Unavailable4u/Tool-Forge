@@ -1,7 +1,8 @@
-"""MiniLocker is imported in five named modules only, and never at module level, so `import toolforge` needs no Docker.
+"""MiniLocker is imported in six named modules only, and never at module level, so `import toolforge` needs no Docker.
 
-A new importer is added to ALLOWED_IMPORTERS on purpose, in the change that needs it. `report/blast_radius.py` is allowed because it
-reaches MiniLocker's report builder, which needs no Docker.
+`report/blast_radius.py` is allowed because it reaches MiniLocker's report builder, which needs no Docker, and
+`sandbox/browser_adapter.py` because it is the browser sandbox. A new importer is added to ALLOWED_IMPORTERS on purpose, in the change
+that needs it.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ ALLOWED_IMPORTERS = {
     "toolforge/ledger.py",
     "toolforge/report/blast_radius.py",
     "toolforge/textsafety.py",
+    "toolforge/sandbox/browser_adapter.py",
 }
 # Third-party packages that only a real sandbox needs; they are imported inside functions, never at module level.
 LAZY_ONLY_ROOTS = {"minilocker", "docker", "requests"}

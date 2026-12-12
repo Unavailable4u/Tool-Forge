@@ -15,7 +15,7 @@ Three small, separate jobs, called by `ToolRunner` after a call has been recorde
    version. A failure is `Crash`, `Timeout`, `SandboxCrashed` or `NoResult`. A handled `ToolError` is the tool doing its job for a caller
    who sent something it refuses, so it is left out of the window altogether (neither a failure nor a good call), and a call rejected by
    schema validation never reaches the statistics. `OutputTooLarge` and `NotJson` count against a tool's success rate but not toward
-   quarantine: the guide lists four failure classes and this module does exactly those. A `PolicyViolation` is handled by the runner at
+   quarantine: these are the four failure classes that count toward it, and this module handles exactly those. A `PolicyViolation` is handled by the runner at
    once, without a window. Only measured outcomes count: a problem report from an agent never gets here (`tests/test_problem_reports.py`).
 
 Quarantine only ever takes a version out of use. Putting it back (`release`) or going back to an older one (`rollback`) is the operator's.

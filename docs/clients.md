@@ -85,7 +85,7 @@ supports remote servers takes the URL `http://127.0.0.1:8765/mcp` and the header
 | `forge_submit` | `package: {manifest, files}` | the verification report: status, gates with summaries and hints, `next_action` |
 | `forge_status` | `name: str`, `version: str | null` | status, `next_step`, gate summaries and approval state |
 | `forge_list` | `status: str | null` | versions with name, version, status and a short description (capped) |
-| `forge_recipe` | `kind: str` | the documentation text (v1 ships `package-format`) |
+| `forge_recipe` | `kind: str` | the documentation text (a recipe per kind of tool; an unknown kind lists them) |
 | `forge_runtime_info` | none | Python version, runtime image, sandbox limits, preinstalled libraries (or null: not measured) |
 | `forge_build` | `goal: str`, `examples: [{input, output?}] | null`, `sample_files: object | null`, `constraints: str | null` | `reused` or the built `tool` and `version`, its `status`, `rounds`, `usage`, the verification `report` and `next_action` |
 | `forge_repair` | `name: str`, `problem: str`, `package: {manifest, files} | null` | `ok`, the new `version` and its `status`, `rounds`, the verification `report` and `next_action` |
@@ -93,7 +93,11 @@ supports remote servers takes the URL `http://127.0.0.1:8765/mcp` and the header
 | `forge_session_close` | `session_id: str` | `closed`, the number of `steps`, the sandbox audit result and a one-line Blast Radius `verdict` |
 | `forge_session_rewind` | `session_id: str`, `step: int` | the `step` it is at now and the `steps_available` that can still be restored |
 | `forge_session_list` | `session_id: str | null` | open sessions by public name (tool, steps, time left); with your `session_id`, its `steps_available` too |
+| `forge_chain` | `steps: [{id, tool, args}]` | per step `status` (`ok`, `failed`, `skipped`), `run_id`, `duration_ms` and the fenced `output` or `error`; `stop_reason`, `flags` |
 <!-- tools:end -->
+
+`forge_chain` is an optional tool: the server offers it only when `TOOLFORGE_CHAIN_ENABLED=true`. It runs a short fixed list of active
+tools in one call (no network, no secrets, no files); see [chains](CHAINS.md).
 
 There is no tool that approves, promotes, releases, rolls back or deletes anything. Those are operator actions.
 

@@ -15,6 +15,8 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from toolforge.errors import ConfigError
 
 ENV_PREFIX = "TOOLFORGE_"
+# The image tool sandboxes run in by default: built locally from images/runtime/ by `toolforge images build`, never pulled.
+RUNTIME_IMAGE = "toolforge-runtime:py312"
 
 
 class Settings(BaseSettings):
@@ -28,7 +30,7 @@ class Settings(BaseSettings):
     # Storage and sandbox
     home: Path = Path("~/.toolforge")
     minilocker_path: Path | None = None
-    runtime_image: str = "python:3.12-slim"
+    runtime_image: str = RUNTIME_IMAGE
     build_allow: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["pypi.org", "files.pythonhosted.org"]
     )
@@ -69,6 +71,12 @@ class Settings(BaseSettings):
     session_max_s: int = Field(3600, ge=1)
     max_sessions: int = Field(4, ge=1, le=64)
 
+    # Declarative tool chains (optional, docs/CHAINS.md): off by default. A chain runs at most `chain_max_steps` verified, network-free,
+    # secret-free tools in order (the hard ceiling is 8, `services.chain.HARD_MAX_STEPS`), and no step may start after `chain_total_seconds`.
+    chain_enabled: bool = False
+    chain_max_steps: int = Field(5, ge=1, le=8)
+    chain_total_seconds: int = Field(60, ge=1, le=600)
+
     # Network listeners; a token is required on any non-loopback host
     server_host: str = "127.0.0.1"
     server_port: int = Field(8765, ge=1, le=65535)
@@ -79,8 +87,18 @@ class Settings(BaseSettings):
     dashboard_host: str = "127.0.0.1"
     dashboard_port: int = Field(8787, ge=1, le=65535)
     dashboard_token: SecretStr | None = None
+    # Extra `Origin` and `Host` values the dashboard accepts beyond loopback and its own bound address (same rules as the server's).
+    dashboard_allowed_origins: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    dashboard_allowed_hosts: Annotated[list[str], NoDecode] = Field(default_factory=list)
 
-    @field_validator("build_allow", "server_allowed_origins", "server_allowed_hosts", mode="before")
+    @field_validator(
+        "build_allow",
+        "server_allowed_origins",
+        "server_allowed_hosts",
+        "dashboard_allowed_origins",
+        "dashboard_allowed_hosts",
+        mode="before",
+    )
     @classmethod
     def _split_hosts(cls, value: object) -> object:
         if isinstance(value, str):
