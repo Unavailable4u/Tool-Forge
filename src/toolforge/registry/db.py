@@ -120,10 +120,77 @@ _INITIAL_SCHEMA: tuple[str, ...] = (
     "CREATE INDEX approvals_by_status ON approvals(status)",
 )
 
+# `regression_cases` holds one row per captured failure of a call: the error class and a shape fingerprint (types and sizes, never
+# values) always, and the raw arguments (`input_json`) only when the operator turned `store_failed_inputs` on and the input was small and
+# free of secret-shaped text. A row with an input is a regression case that later versions of the tool are run against. `problem_reports`
+# are what agents say about a version; they are only ever shown to the operator and never change a status. `repairs` is one row per repair
+# attempt, which is what the per-hour limit and the "flagged for the operator" rule count.
+_REPAIR_SCHEMA: tuple[str, ...] = (
+    """CREATE TABLE regression_cases (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        version_id INTEGER NOT NULL REFERENCES versions(id),
+        error_class TEXT NOT NULL,
+        shape_json TEXT NOT NULL,
+        input_json TEXT,
+        input_sha256 TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    )""",
+    "CREATE INDEX regression_cases_by_tool ON regression_cases(name, id)",
+    """CREATE TABLE problem_reports (
+        id INTEGER PRIMARY KEY,
+        version_id INTEGER NOT NULL REFERENCES versions(id),
+        reporter TEXT NOT NULL,
+        description TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    )""",
+    "CREATE INDEX problem_reports_by_version ON problem_reports(version_id, id)",
+    """CREATE TABLE repairs (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        base_version TEXT NOT NULL,
+        outcome TEXT NOT NULL,
+        child_version TEXT,
+        created_at TEXT NOT NULL,
+        finished_at TEXT
+    )""",
+    "CREATE INDEX repairs_by_tool ON repairs(name, id)",
+)
+
+# `sessions`: one row per session. The row is what other processes see (`toolforge sessions list`, `toolforge doctor`): the live sandbox itself
+# belongs to the process that opened it. `public_id` is the part of a session id that may be shown; the caller's secret part is stored only
+# as a hash (`secret_sha256`). Times are seconds since the epoch. `heartbeat_at` is refreshed by the owning process's reaper, so a session
+# that is `open` with an old heartbeat belongs to a process that died. `box` is the container name of the sandbox that is open now.
+_SESSIONS_SCHEMA: tuple[str, ...] = (
+    """CREATE TABLE sessions (
+        public_id TEXT PRIMARY KEY,
+        secret_sha256 TEXT NOT NULL,
+        version_id INTEGER NOT NULL REFERENCES versions(id),
+        label TEXT NOT NULL,
+        state TEXT NOT NULL CHECK (state IN ('open', 'closed', 'expired', 'quarantined', 'lost', 'operator')),
+        reason TEXT,
+        owner TEXT NOT NULL,
+        box TEXT,
+        steps INTEGER NOT NULL DEFAULT 0,
+        rewinds INTEGER NOT NULL DEFAULT 0,
+        close_requested INTEGER NOT NULL DEFAULT 0,
+        opened_at REAL NOT NULL,
+        last_used_at REAL NOT NULL,
+        expires_at REAL NOT NULL,
+        hard_expires_at REAL NOT NULL,
+        heartbeat_at REAL NOT NULL,
+        closed_at REAL
+    )""",
+    "CREATE INDEX sessions_by_state ON sessions(state, opened_at)",
+    "CREATE INDEX sessions_by_version ON sessions(version_id, state)",
+)
+
 # Append only. A released migration is never edited: a change to the schema is a new entry at the end of this list.
 MIGRATIONS: list[Migration] = [
     Migration(1, "initial schema", _INITIAL_SCHEMA),
     Migration(2, "search index", (_create_search_index,)),
+    Migration(3, "regression cases, problem reports and repairs", _REPAIR_SCHEMA),
+    Migration(4, "session metadata", _SESSIONS_SCHEMA),
 ]
 
 
@@ -186,6 +253,9 @@ class Stats:
     success_rate: (
         float | None
     )  # fraction of ok calls among the recent ones; None when too few, never a fake 0
+    recent_ok: int = (
+        0  # how many of the recent calls were ok: what a smoothed rate (search ranking) is made from
+    )
 
 
 # --- The database --------------------------------------------------------------------------------------------------------
@@ -420,4 +490,4 @@ def call_stats(db: Database, version_id: int) -> Stats:
     )
     count, good = (int(recent["n"]), int(recent["good"])) if recent else (0, 0)
     rate = good / count if count >= STATS_MIN_CALLS else None
-    return Stats(uses=uses, recent_calls=count, success_rate=rate)
+    return Stats(uses=uses, recent_calls=count, success_rate=rate, recent_ok=good)

@@ -1,8 +1,9 @@
 """`toolforge doctor`: is this machine ready to run tools in a sandbox, and what is missing if not.
 
-Each check is a small function registered in `CHECKS`; so a new check is appended without editing a long function. A check returns a
-`CheckResult`; one marked `required` that fails makes the exit code 1, an optional one that fails is shown as a warning. A check
-that raises is reported as failed, never as a traceback.
+Each check is a small function registered in `CHECKS`; new checks are appended without editing a long function. The challenger model, the builder model and the session
+containers (`--clean` removes them) each have one.
+A check returns a `CheckResult`; one marked `required` that fails makes the exit code 1, an optional one that fails is shown as a
+warning. A check that raises is reported as failed, never as a traceback.
 
 Doctor only reads, except for `--clean`, which removes containers labelled `minilocker=sandbox` that are older than 10 minutes.
 It never starts a container and never pulls an image. Proven by `tests/test_cli_doctor.py`, which uses a faked Docker client.
@@ -203,6 +204,42 @@ def _age_seconds(container: Any, now: float) -> float | None:
     return max(now - moment.timestamp(), 0.0)
 
 
+def _session_view(env: DoctorEnv) -> tuple[set[str], list[Any]]:
+    """`(boxes of live sessions, open sessions whose owner process is gone)` from the registry, which is only read when it exists.
+
+    A session's container is old by the time its idle limit is near, so age alone cannot tell a session from a leak. A session whose
+    owner still reports (its heartbeat is recent) is in use; one whose owner does not is a leak, even if its container is young.
+    """
+    from toolforge.registry import DB_NAME, Registry
+
+    if not (env.settings.home / DB_NAME).is_file():
+        return set(), []
+    try:
+        with Registry.from_settings(env.settings) as registry:
+            rows = registry.list_sessions(state="open", limit=1000)
+    except Exception:
+        return set(), []
+    now = env.now()
+    live = {str(r.box) for r in rows if r.box and not r.orphaned(now)}
+    return live, [r for r in rows if r.orphaned(now)]
+
+
+def _mark_lost(env: DoctorEnv, orphans: list[Any]) -> None:
+    from toolforge.registry import Registry
+
+    try:
+        with Registry.from_settings(env.settings) as registry:
+            for row in orphans:
+                registry.close_session(
+                    row.public_id,
+                    "lost",
+                    "its server process was gone; the container was removed by doctor",
+                    now=env.now(),
+                )
+    except Exception:
+        pass
+
+
 def check_leftovers(env: DoctorEnv) -> CheckResult:
     try:
         client = env.client()
@@ -219,9 +256,26 @@ def check_leftovers(env: DoctorEnv) -> CheckResult:
     now = env.now()
     sandboxes = [c for c in found if (getattr(c, "labels", None) or {}).get("minilocker") == "sandbox"]
     others = [c for c in found if c not in sandboxes]
-    old = [c for c in sandboxes if (_age_seconds(c, now) or 0) > LEFTOVER_AFTER_S]
-    young = [c for c in sandboxes if c not in old]
-    note = f"; left alone: {', '.join(str(c.name) for c in others)}" if others else ""
+    live_boxes, orphans = _session_view(env)
+    orphan_boxes = {str(r.box) for r in orphans if r.box}
+    in_session = [c for c in sandboxes if str(c.name) in live_boxes]
+    old = [
+        c
+        for c in sandboxes
+        if str(c.name) not in live_boxes
+        and ((_age_seconds(c, now) or 0) > LEFTOVER_AFTER_S or str(c.name) in orphan_boxes)
+    ]
+    young = [c for c in sandboxes if c not in old and c not in in_session]
+    notes = []
+    if others:
+        notes.append(f"left alone: {', '.join(str(c.name) for c in others)}")
+    if in_session:
+        notes.append(f"{len(in_session)} in use by open sessions, left alone")
+    note = f"; {'; '.join(notes)}" if notes else ""
+    if (
+        env.clean and orphans and not old
+    ):  # their containers are already gone: only the registry rows are stale
+        _mark_lost(env, orphans)
     if old and env.clean:
         removed, failed = [], []
         for container in old:
@@ -236,6 +290,7 @@ def check_leftovers(env: DoctorEnv) -> CheckResult:
                 f"removed {len(removed)}, could not remove: {', '.join(failed)}",
                 "try `docker rm -f` on them",
             )
+        _mark_lost(env, orphans)
         return CheckResult(
             "ok", f"removed {len(removed)} leftover sandbox container(s): {', '.join(removed)}{note}"
         )
@@ -271,6 +326,80 @@ def check_data_dir(env: DoctorEnv) -> CheckResult:
     return CheckResult("ok", f"data directory {home} is writable{suffix}")
 
 
+def check_challenger(env: DoctorEnv) -> CheckResult:
+    """Is gate G5 able to run, and is the challenger a different model from the builder? Reads settings only: no request is made."""
+    from urllib.parse import urlsplit
+
+    settings = env.settings
+    base_url = settings.effective_challenger_base_url
+    model = settings.effective_challenger_model
+    if not base_url and not model:
+        return CheckResult(
+            "skip",
+            "no challenger model is configured, so gate G5 is skipped and tools stop at verified_basic",
+            "set TOOLFORGE_CHALLENGER_BASE_URL and TOOLFORGE_CHALLENGER_MODEL (or the TOOLFORGE_LLM_* values); see docs/verification.md",
+        )
+    if not base_url or not model:
+        missing = "TOOLFORGE_CHALLENGER_BASE_URL" if not base_url else "TOOLFORGE_CHALLENGER_MODEL"
+        return CheckResult(
+            "warn",
+            f"the challenger model is only partly configured ({missing} is missing), so gate G5 is skipped",
+            f"set {missing} (or the matching TOOLFORGE_LLM_* value)",
+        )
+    parts = urlsplit(base_url)
+    if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password:
+        return CheckResult(
+            "warn",
+            "the challenger base URL is not usable, so gate G5 is skipped",
+            "it must be an http or https address, without a user name or password in it",
+        )
+    where = f"{model} at {parts.hostname}"
+    if settings.challenger_shares_builder_model:
+        return CheckResult(
+            "warn",
+            f"the challenger uses the builder's model ({where}): G5 is weaker evidence, because both tend to miss the same things",
+            "use a different model family, or at least a different size, for TOOLFORGE_CHALLENGER_MODEL",
+        )
+    key = "with an API key" if settings.effective_challenger_api_key is not None else "without an API key"
+    return CheckResult(
+        "ok", f"challenger model {where}, {key} (not contacted: doctor makes no model requests)"
+    )
+
+
+def check_builder(env: DoctorEnv) -> CheckResult:
+    """Can `forge_build` and `toolforge build` ask a model for a package? Reads settings only: no request is made."""
+    from urllib.parse import urlsplit
+
+    settings = env.settings
+    base_url, model = settings.llm_base_url, settings.llm_model
+    if not base_url and not model:
+        return CheckResult(
+            "skip",
+            "no builder model is configured, so `toolforge build` and forge_build can only reuse tools that already exist",
+            "set TOOLFORGE_LLM_BASE_URL and TOOLFORGE_LLM_MODEL (and TOOLFORGE_LLM_API_KEY if the endpoint needs one)",
+        )
+    if not base_url or not model:
+        missing = "TOOLFORGE_LLM_BASE_URL" if not base_url else "TOOLFORGE_LLM_MODEL"
+        return CheckResult(
+            "warn",
+            f"the builder model is only partly configured ({missing} is missing), so nothing can be built",
+            f"set {missing}",
+        )
+    parts = urlsplit(base_url)
+    if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password:
+        return CheckResult(
+            "warn",
+            "the builder base URL is not usable, so nothing can be built",
+            "it must be an http or https address, without a user name or password in it",
+        )
+    key = "with an API key" if settings.llm_api_key is not None else "without an API key"
+    return CheckResult(
+        "ok",
+        f"builder model {model} at {parts.hostname}, {key}; at most {settings.builder_max_rounds} rounds and "
+        f"{settings.builder_token_budget} tokens a build (not contacted: doctor makes no model requests)",
+    )
+
+
 # One list, in the order they are printed. Append to it to add a check; a required check that fails makes `doctor` exit 1.
 CHECKS: list[Check] = [
     Check("python", True, check_python),
@@ -280,6 +409,8 @@ CHECKS: list[Check] = [
     Check("egress proxy image", False, check_proxy_image),
     Check("leftover containers", False, check_leftovers),
     Check("data directory", True, check_data_dir),
+    Check("challenger model", False, check_challenger),
+    Check("builder model", False, check_builder),
 ]
 
 

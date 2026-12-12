@@ -3,8 +3,8 @@
 Three things live here and nowhere else:
 
 * `GATE_INFO`, the only list of gates in the repository (G1 to G7, in plain language, with `built` or `planned` derived from which
-  gate classes are registered in `GATE_CLASS_PATHS`). Docs, the README and the drift tests read it.
-* `Gate`, `GateContext` and `GateResult`, the interface every gate implements. G5 plugs in by adding one line to
+  gate classes are registered in `GATE_CLASS_PATHS`). Docs, the README and the drift tests read it; so will the site.
+* `Gate`, `GateContext` and `GateResult`, the interface every gate implements. A gate plugs in by adding one line to
   `GATE_CLASS_PATHS`; nothing else here changes.
 * `Pipeline.run`, which moves a version `submitted -> verifying -> rejected | verified_basic | verified`, persists one `gate_results`
   row per gate, and writes the ledger events (`forge.submitted`, `forge.gate.*`, `forge.verifying`, `forge.verified`, `forge.rejected`).
@@ -129,13 +129,14 @@ _GATE_TEXT: tuple[tuple[str, str, str, str, str], ...] = (
     ),
 )
 
-# Gate id -> "module:Class". The one place a gate becomes built: a gate counts as built when its line is added here. G7 is built but
+# Gate id -> "module:Class". The one place a gate becomes built: a new gate adds its line here. G7 is built but
 # is not in `PIPELINE_GATE_IDS`: it is the operator's approval, which `Pipeline.run` starts and does not wait for.
 GATE_CLASS_PATHS: dict[str, str] = {
     "G1": "toolforge.verify.g1_static:StaticGate",
     "G2": "toolforge.verify.g2_build:BuildGate",
     "G3": "toolforge.verify.g3_selftest:SelfTestGate",
     "G4": "toolforge.verify.g4_fuzz:FuzzGate",
+    "G5": "toolforge.verify.g5_challenger:ChallengerGate",
     "G6": "toolforge.verify.g6_containment:ContainmentGate",
     "G7": "toolforge.verify.g7_approval:ApprovalGate",
 }
@@ -231,6 +232,8 @@ class GateContext:
     original_sha: str = (
         ""  # the package's `code_sha` when the run began; the pipeline checks it again after every gate
     )
+    # Argument objects that crashed, timed out or killed the sandbox in an earlier version of this tool. G3 runs them as an extra input.
+    regression_cases: tuple[dict[str, Any], ...] = ()
 
     def remaining_s(self) -> float:
         return max(0.0, self.deadline - self.clock())
@@ -301,6 +304,9 @@ class VerificationReport:
     approval: dict[str, Any] | None = (
         None  # `{"id", "state"}` once G7 opened a request; None when the version needs none
     )
+    similar_to: tuple[
+        str, ...
+    ] = ()  # active tools with other names that cover the same ground (set by `Forge`, a hint and never a block)
 
     @property
     def ok(self) -> bool:
@@ -311,6 +317,8 @@ class VerificationReport:
         document = self._as_dict()
         if self.approval is not None:
             document["approval"] = dict(self.approval)
+        if self.similar_to:
+            document["similar_to"] = list(self.similar_to)
         return document
 
     def _as_dict(self) -> dict[str, Any]:
@@ -472,6 +480,7 @@ class Pipeline:
         *,
         version: VersionRecord | None = None,
         progress: ProgressFn | None = None,
+        regression_cases: Sequence[dict[str, Any]] = (),
     ) -> VerificationReport:
         """Verify `package`. With a registry the version is created (or `version`, left `submitted` or `verifying`, is resumed).
 
@@ -499,6 +508,7 @@ class Pipeline:
             clock=self._clock,
             blob=None,
             original_sha=self._code_sha(package, record),
+            regression_cases=tuple(regression_cases),
         )
         if record is not None and registry is not None:
             self._start(registry, record, ledger, package, submitted_by, run_id)

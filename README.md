@@ -1,3 +1,5 @@
+![ToolForge logo](docs/assets/logo.jpg)
+
 # ToolForge
 
 **An MCP server that lets an AI agent build, verify and reuse its own tools, safely.**
@@ -11,8 +13,8 @@ sandbox, always, and carries a signed-off list of what it is allowed to touch.
 > Status: early development. In place so far: packaging, a command line entry point, typed configuration, the error model,
 > the tool package format, the registry, the sandbox layer on top of MiniLocker, the verification gates G1 to G4 and G6
 > (containment, with a Blast Radius report per tool), permissions that become the sandbox's network, operator approvals (G7),
-> brokered secrets, and the MCP server with its operator commands. The second-model gate (G5), the builder and sessions are
-> not built yet; the sections below describe the design they will follow.
+> brokered secrets, the MCP server with its operator commands, the second-model gate (G5), the server-side builder, reuse
+> ranking, self-repair with rollback, and stateful sessions.
 
 ## Design
 
@@ -59,19 +61,26 @@ needed to begin: a language model is only needed for the challenger gate and the
 
 `toolforge serve` runs the MCP server (stdio by default, `--transport http` for a local HTTP listener). After `toolforge submit <dir>`
 verifies a tool, the operator runs `toolforge promote <name>@<version> --reason "..."` to make it active. Setup, client
-configuration, and the security rules are in `docs/clients.md`.
+configuration, and the security rules are in `docs/clients.md`. How tools are ranked, described, repaired and rolled back is in
+`docs/repair.md`.
 
 <!-- tools:begin -->
 | Tool | Input | Returns |
 | --- | --- | --- |
-| `forge_find` | `query: str`, `limit: int = 5` | ranked active tools with `confidence`, `uses`, `success_rate` (or null) and permissions |
-| `forge_describe` | `name: str`, `version: str | null` | the sanitised manifest, examples, status, lineage and gate summaries |
-| `forge_run` | `name: str`, `args: object`, `files: object | null` | the call result: `ok`, the fenced `output` or `error`, `stdout`, `stderr`, `flags` |
+| `forge_find` | `query: str`, `limit: int = 5` | ranked active tools with `confidence`, a one-line `why`, `uses`, `success_rate` (or null) and permissions |
+| `forge_describe` | `name: str`, `version: str | null` | the sanitised manifest, a typed call `signature`, examples, status, lineage and gate summaries |
+| `forge_run` | `name: str`, `args: object`, `files: object | null`, `session_id: str | null` | the call result: `ok`, the fenced `output` or `error`, `stdout`, `stderr`, `flags`; for a session tool also `session_id`, `step` |
 | `forge_submit` | `package: {manifest, files}` | the verification report: status, gates with summaries and hints, `next_action` |
 | `forge_status` | `name: str`, `version: str | null` | status, `next_step`, gate summaries and approval state |
 | `forge_list` | `status: str | null` | versions with name, version, status and a short description (capped) |
 | `forge_recipe` | `kind: str` | the documentation text (v1 ships `package-format`) |
 | `forge_runtime_info` | none | Python version, runtime image, sandbox limits, preinstalled libraries (or null: not measured) |
+| `forge_build` | `goal: str`, `examples: [{input, output?}] | null`, `sample_files: object | null`, `constraints: str | null` | `reused` or the built `tool` and `version`, its `status`, `rounds`, `usage`, the verification `report` and `next_action` |
+| `forge_repair` | `name: str`, `problem: str`, `package: {manifest, files} | null` | `ok`, the new `version` and its `status`, `rounds`, the verification `report` and `next_action` |
+| `forge_report_problem` | `name: str`, `version: str | null`, `description: str` | `stored`, the report id and what happens next |
+| `forge_session_close` | `session_id: str` | `closed`, the number of `steps`, the sandbox audit result and a one-line Blast Radius `verdict` |
+| `forge_session_rewind` | `session_id: str`, `step: int` | the `step` it is at now and the `steps_available` that can still be restored |
+| `forge_session_list` | `session_id: str | null` | open sessions by public name (tool, steps, time left); with your `session_id`, its `steps_available` too |
 <!-- tools:end -->
 
 ## Repository layout

@@ -24,6 +24,9 @@ Security properties, and the tests that prove them (`tests/test_tool_runner.py` 
   MiniLocker's placeholder, never a token, and a secret with no broker service is refused
   (`test_a_secret_without_a_broker_service_is_refused`). A package run straight from a folder never gets a network or a secret
   (`test_an_unverified_run_gets_no_network_and_no_secret`).
+* A call that ends in a failure of the tool (`Crash`, `Timeout`, `SandboxCrashed`, `NoResult`, `PolicyViolation`) is captured with its error class
+  and a shape fingerprint (`services/failures.py`), and a failure rate over 40 percent in the last calls quarantines the active version
+  (`tests/test_failures.py`). Only measured outcomes count; a handled `ToolError` does not.
 * After every call the audit is read for real secrets: one found inside the sandbox fails the call, discards its output and
   quarantines the version, as a decoy does (`test_a_real_secret_in_the_sandbox_fails_the_call_and_quarantines`). An audit that could
   not look is recorded as `not_measured`, never as clean.
@@ -64,6 +67,7 @@ from toolforge.packaging import check_rel_path
 from toolforge.registry import VersionRecord, lifecycle
 from toolforge.sandbox import harness
 from toolforge.sandbox.base import RunOutput, SandboxRunner, SandboxSpec, decoy_violations
+from toolforge.services import failures
 
 log = logging.getLogger(__name__)
 
@@ -114,6 +118,17 @@ class RegistryLike(Protocol):
         session_id: str | None = None,
     ) -> None: ...
 
+    # Sessions: only a runner that keeps sessions needs these.
+    def get_session(self, public_id: str) -> Any: ...
+    def list_sessions(self, *, state: str | None = None, limit: int = 100) -> list[Any]: ...
+    def open_session(self, **fields: Any) -> Any: ...
+    def touch_session(self, public_id: str, **fields: Any) -> None: ...
+    def note_session_rewind(self, public_id: str, **fields: Any) -> None: ...
+    def session_heartbeat(self, owner: str, *, now: float) -> int: ...
+    def request_session_close(self, public_id: str) -> bool: ...
+    def close_session(self, public_id: str, state: str, reason: str | None, *, now: float) -> bool: ...
+    def open_sessions_of(self, version_id: int) -> list[Any]: ...
+
 
 # --- The envelope ------------------------------------------------------------------------------------------------------
 
@@ -137,6 +152,8 @@ class Envelope(BaseModel):
     stdout_tail: str = ""
     stderr_tail: str = ""
     truncated: bool = False
+    state_sha256: str | None = None  # a session call: the hash and size of the state the harness saved
+    state_bytes: int | None = None
 
     @model_validator(mode="after")
     def _shape(self) -> Envelope:
@@ -288,6 +305,8 @@ class _Outcome:
     truncated: bool = False
     sandbox_timed_out: bool = False
     result_bytes: int | None = None
+    state_sha256: str | None = None
+    state_bytes: int | None = None
 
 
 def _requested(manifest: Mapping[str, Any]) -> dict[str, list[str]]:
@@ -315,6 +334,10 @@ def real_secret_audit(measured: Mapping[str, Any] | None) -> dict[str, Any]:
     return {"state": "not_measured", "names": []}
 
 
+def _is_sha256(value: object) -> bool:
+    return isinstance(value, str) and len(value) == 64 and set(value) <= set("0123456789abcdef")
+
+
 def _failure(kind: str, message: str, hint: str = "", **rest: Any) -> _Outcome:
     return _Outcome(ok=False, error=CallError(type=kind, message=message, hint=hint), **rest)
 
@@ -337,6 +360,9 @@ class ToolRunner:
         clock: Callable[[], float] = time.monotonic,
         new_id: Callable[[], str] | None = None,
         broker_services: Callable[[], Mapping[str, str]] | None = None,
+        session_clock: Callable[[], float] | None = None,
+        session_sleep: Callable[[float], None] | None = None,
+        session_reaper: bool = True,
     ) -> None:
         self._broker_services = (
             broker_services  # `{service: host}` the operator configured; None asks MiniLocker when needed
@@ -347,6 +373,11 @@ class ToolRunner:
         self._ledger_factory = ledger_factory
         self._clock = clock
         self._new_id = new_id or (lambda: uuid.uuid4().hex[:16])
+        from toolforge.services.sessions import SessionManager  # imported here: that module imports this one
+
+        self.sessions = SessionManager(
+            self, clock=session_clock or time.time, sleep=session_sleep or time.sleep, reaper=session_reaper
+        )
 
     # -- entry points ---------------------------------------------------------------------------------------------------
 
@@ -363,12 +394,16 @@ class ToolRunner:
         """Call a registered tool. `name_or_version` is a tool name (its active version), `name@version`, or a `VersionRecord`.
 
         Raises `RegistryError` for an unknown tool or version and `ToolNotRunnable` when the version's status is not in
-        `allow_status`, it is a session tool, or its package cannot be unpacked. Bad arguments or files are not exceptions:
+        `allow_status`, or its package cannot be unpacked. Bad arguments or files are not exceptions:
         they come back as a failed `CallResult` (`InvalidArguments`, `InvalidFiles`) after which nothing ran and nothing was
-        recorded, because the tool is not at fault. `session_id` is recorded with the call; sessions are not built yet.
-        `record_stats=False` keeps the call out of the version's statistics (the live smoke run of an approval uses it).
+        recorded, because the tool is not at fault. For a stateless tool `session_id` is only recorded with the call. A session tool
+        opens a session when `session_id` is None and runs in the caller's session otherwise (`services/sessions.py`); its
+        `CallResult.session_id` is the id to pass next. `record_stats=False` keeps the call out of the version's statistics (the
+        live smoke run of an approval uses it).
         """
         target = self._resolve(name_or_version, tuple(allow_status))
+        if target.manifest.get("kind", "stateless") == "session":
+            return self.sessions.call(target, args, files, session_id, record_stats)
         return self._execute(target, args, files, session_id, record_stats)
 
     def run_unverified(
@@ -463,16 +498,15 @@ class ToolRunner:
             ledger_dir=record.label,
             status=record.status,
         )
-        self._require_stateless(target)
         return target
 
     @staticmethod
     def _require_stateless(target: _Target) -> None:
         if target.manifest.get("kind", "stateless") != "stateless":
             raise ToolNotRunnable(
-                f"{target.label} is a session tool and sessions are not built yet",
-                code="session_not_built",
-                hint="sessions arrive in a later release; only stateless tools can be called now",
+                f"{target.label} is a session tool, and a package run straight from a folder keeps no sessions",
+                code="session_needs_registry",
+                hint="submit it (`toolforge submit`) and have the operator promote it, then run it by name",
             )
 
     # -- checking what the caller sent ----------------------------------------------------------------------------------------
@@ -721,6 +755,9 @@ class ToolRunner:
             )
             if record_stats:
                 self._record(target, outcome, duration_ms, session, call_id)
+                health = self._after_failure(target, outcome, args, attached, call_id)
+                if health:
+                    finished.update(health)
             return CallResult(
                 ok=outcome.ok,
                 result=outcome.result,
@@ -855,6 +892,14 @@ class ToolRunner:
         except Exception:
             log.warning("could not quarantine %s after a decoy was touched", target.label, exc_info=True)
             return False
+        try:  # a quarantined version ends every session it has: they would otherwise keep running its code
+            self.sessions.close_for_version(target.version_id)
+        except Exception:
+            log.warning(
+                "the sessions of %s could not all be closed after it was quarantined",
+                target.label,
+                exc_info=True,
+            )
         event_type = str(event.pop("type", "forge.quarantined"))
         event.pop("related", None)
         path = str(Path(self._settings.home) / "ledgers" / target.ledger_dir / OPERATOR_LEDGER)
@@ -884,6 +929,41 @@ class ToolRunner:
             )
         except Exception:  # statistics must never turn a finished call into an exception
             log.exception("call %s of %s ran but its statistics could not be recorded", call_id, target.label)
+
+    def _after_failure(
+        self, target: _Target, outcome: _Outcome, args: dict, attached: Mapping[str, bytes], call_id: str
+    ) -> dict[str, Any]:
+        """Capture a failed call and, when the recent record says so, pull the active version. Never raises: the call is over.
+
+        Returns what the call's ledger event should add (`{}` when nothing happened).
+        """
+        error = outcome.error
+        if (
+            error is None
+            or error.type not in failures.CAPTURED
+            or target.version_id is None
+            or target.unverified
+            or self._registry is None
+        ):
+            return {}
+        info: dict[str, Any] = {}
+        try:
+            info["failure_captured"] = failures.capture(
+                self._registry,
+                self._settings,
+                version_id=target.version_id,
+                manifest=target.manifest,
+                error_class=error.type,
+                args=args,
+                files=attached,
+            )
+            if error.type in failures.QUARANTINE_FAILURES and target.status == lifecycle.ACTIVE:
+                verdict = failures.judge(self._registry, target.version_id)
+                if verdict is not None and self._quarantine(target, call_id, (), why=verdict.reason(call_id)):
+                    info["auto_quarantined"] = {"failures": verdict.failures, "calls": verdict.calls}
+        except Exception:  # the failure record must never turn a finished call into an exception
+            log.exception("the failure of call %s of %s could not be recorded", call_id, target.label)
+        return info
 
     # -- reading the outcome ------------------------------------------------------------------------------------------------
 
@@ -973,7 +1053,16 @@ class ToolRunner:
                 "the tool must return a smaller result",
                 **common,
             )
-        return _Outcome(ok=True, result=envelope.result, result_bytes=size, **common)
+        state_sha = envelope.state_sha256 if _is_sha256(envelope.state_sha256) else None
+        state_size = envelope.state_bytes if state_sha is not None else None
+        return _Outcome(
+            ok=True,
+            result=envelope.result,
+            result_bytes=size,
+            state_sha256=state_sha,
+            state_bytes=state_size,
+            **common,
+        )
 
 
 __all__ = [

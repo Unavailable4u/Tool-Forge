@@ -50,7 +50,7 @@ Unknown fields are rejected, so a typo is an error and not a silently ignored se
 | `description` | 20 to 600 characters after stripping. Plain text on one line: no control, invisible or line-separator characters. |
 | `when_to_use` | Optional, up to 300 characters, same text rules. Tells an agent when to pick this tool. |
 | `entrypoint` | `<relative .py path>:<function>`. The file must be in the package and parse, and the function must be defined at module top level with plain `def` (not `async`, not inside a class or an `if`, not an assignment). It is found by reading the syntax tree. |
-| `kind` | `stateless` or `session`. Sessions are not built yet: the value is accepted now and execution is refused until they exist. |
+| `kind` | `stateless` or `session`. A `session` tool keeps state across the calls of one session; see [sessions.md](sessions.md). |
 | `input_schema` | A valid JSON Schema (Draft 2020-12). Top level `type: object` and `additionalProperties: false`. No remote `$ref` (every reference starts with `#`) and every local reference must resolve. At most 6 levels of nested subschemas and 40 properties in total. |
 | `output_schema` | Optional. Same validity rules (it does not need the two top-level requirements). |
 | `permissions.network` | At most 8 bare host names: lower case, no scheme, port, path or wildcard, no IP address. Empty means no network. |
@@ -177,6 +177,12 @@ larger than `limits.output_kb` is `OutputTooLarge`. `ToolError` is a handled fai
 exception, including `SystemExit`, is a `Crash` and does. Anything printed is captured, not returned: only the last 2000 characters of
 stdout and of stderr reach the caller.
 
+### A tool that keeps state (`kind: "session"`)
+
+A session tool has the signature `run(args: dict, state: dict) -> object`. The harness loads `state` from `/workspace/.tf/state.json` before the
+call and saves it after a successful call; it must be JSON and at most 256 KB. The sandbox stays open across the calls of one session, but
+the package, harness and SDK are put back before every call, so keep everything you need in `state`. See [sessions.md](sessions.md).
+
 ### The `toolforge_sdk` helpers
 
 `toolforge_sdk` is written next to the harness and needs no installation; it is standard library only.
@@ -262,5 +268,4 @@ that fan out) can otherwise keep the checker busy for hours; if it cannot finish
 
 These parts of the format are not implemented yet, so nothing above depends on them:
 
-* Sessions (`kind: session`).
 * The browser permission, and delivering the files a tool writes with `output_path`.

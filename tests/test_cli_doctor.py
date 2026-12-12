@@ -353,6 +353,8 @@ def test_the_checks_list_is_the_one_place_to_add_a_check() -> None:
         "egress proxy image",
         "leftover containers",
         "data directory",
+        "challenger model",
+        "builder model",
     ]
     required = {check.name for check in cli_doctor.CHECKS if check.required}
     assert required == {"python", "docker daemon", "minilocker", "data directory"}
@@ -381,3 +383,228 @@ def test_the_command_is_wired_to_main_with_a_clean_flag(
     monkeypatch.setattr(cli_doctor, "run_doctor", lambda env, checks=None: seen.append(env.clean) or 0)
     assert main(["doctor"]) == 0 and main(["doctor", "--clean"]) == 0
     assert seen == [False, True]
+
+
+# -- the challenger model ----------------------------------------------------------------------------------------------
+
+
+def challenger_result(monkeypatch: pytest.MonkeyPatch, **env: str) -> CheckResult:
+    for name, value in env.items():
+        monkeypatch.setenv(f"TOOLFORGE_{name.upper()}", value)
+    check = next(c for c in cli_doctor.CHECKS if c.name == "challenger model")
+    return check.run(env_for(None))
+
+
+def test_no_challenger_is_a_skip_that_says_what_it_means(monkeypatch: pytest.MonkeyPatch) -> None:
+    result = challenger_result(monkeypatch)
+    assert (
+        result.status == "skip"
+        and "G5 is skipped" in result.message
+        and "TOOLFORGE_CHALLENGER_BASE_URL" in (result.hint or "")
+    )
+
+
+def test_a_half_configured_challenger_is_a_warning_naming_the_missing_setting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    result = challenger_result(monkeypatch, llm_base_url="https://llm.test/v1")
+    assert result.status == "warn" and "TOOLFORGE_CHALLENGER_MODEL" in result.message
+
+
+def test_the_challenger_model_equal_to_the_builder_is_a_warning(monkeypatch: pytest.MonkeyPatch) -> None:
+    result = challenger_result(
+        monkeypatch, llm_base_url="https://llm.test/v1", llm_model="same-model", challenger_model="Same-Model"
+    )
+    assert (
+        result.status == "warn" and "weaker evidence" in result.message and "different" in (result.hint or "")
+    )
+    fallback = challenger_result(monkeypatch, llm_base_url="https://llm.test/v1", llm_model="same-model")
+    assert fallback.status == "warn"  # no challenger of its own: it is the builder
+
+
+def test_a_different_challenger_is_ok_and_the_key_and_credentials_are_never_shown(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    result = challenger_result(
+        monkeypatch,
+        llm_base_url="https://llm.test/v1",
+        llm_model="builder-m",
+        challenger_model="other-m",
+        challenger_api_key="sk-very-secret-value",
+    )
+    assert (
+        result.status == "ok"
+        and "other-m at llm.test" in result.message
+        and "with an API key" in result.message
+    )
+    assert "sk-very-secret-value" not in result.message + (result.hint or "")
+
+
+def test_an_unusable_base_url_is_a_warning_and_never_echoes_credentials(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    result = challenger_result(
+        monkeypatch, challenger_base_url="https://user:hunter2@llm.test/v1", challenger_model="m"
+    )
+    assert result.status == "warn" and "hunter2" not in result.message + (result.hint or "")
+    assert (
+        challenger_result(monkeypatch, challenger_base_url="ftp://llm.test", challenger_model="m").status
+        == "warn"
+    )
+
+
+def test_doctor_makes_no_model_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    def forbidden(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("doctor must not contact the model provider")
+
+    monkeypatch.setattr("toolforge.llm.client.UrllibTransport.post", forbidden)
+    assert (
+        challenger_result(
+            monkeypatch, llm_base_url="https://llm.test/v1", llm_model="m", challenger_model="n"
+        ).status
+        == "ok"
+    )
+
+
+# -- the builder model ---------------------------------------------------------------------------------------------------
+
+
+def builder_result(monkeypatch: pytest.MonkeyPatch, **env: str) -> CheckResult:
+    for name in ("LLM_BASE_URL", "LLM_MODEL", "LLM_API_KEY"):
+        monkeypatch.delenv(f"TOOLFORGE_{name}", raising=False)
+    for name, value in env.items():
+        monkeypatch.setenv(f"TOOLFORGE_{name.upper()}", value)
+    check = next(c for c in cli_doctor.CHECKS if c.name == "builder model")
+    assert not check.required  # a missing model never makes the machine "not ready"
+    return check.run(env_for(None))
+
+
+def test_no_builder_model_is_a_skip_that_says_only_reuse_works(monkeypatch: pytest.MonkeyPatch) -> None:
+    result = builder_result(monkeypatch)
+    assert (
+        result.status == "skip" and "only reuse" in result.message and "TOOLFORGE_LLM_BASE_URL" in result.hint
+    )
+
+
+def test_a_half_configured_builder_is_a_warning_naming_the_missing_setting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    only_url = builder_result(monkeypatch, llm_base_url="https://llm.test/v1")
+    assert only_url.status == "warn" and "TOOLFORGE_LLM_MODEL" in only_url.message + only_url.hint
+    only_model = builder_result(monkeypatch, llm_model="m")
+    assert only_model.status == "warn" and "TOOLFORGE_LLM_BASE_URL" in only_model.message + only_model.hint
+
+
+def test_a_usable_builder_is_ok_shows_host_limits_and_never_the_key_or_credentials(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    result = builder_result(
+        monkeypatch,
+        llm_base_url="https://llm.test/v1",
+        llm_model="the-model",
+        llm_api_key="sk-very-secret-value",
+    )
+    assert result.status == "ok" and "the-model" in result.message and "llm.test" in result.message
+    assert (
+        "with an API key" in result.message
+        and "4 rounds" in result.message
+        and "60000 tokens" in result.message
+    )
+    assert "sk-very-secret-value" not in result.message + (result.hint or "") and "/v1" not in result.message
+    keyless = builder_result(monkeypatch, llm_base_url="http://localhost:11434/v1", llm_model="local")
+    assert keyless.status == "ok" and "without an API key" in keyless.message
+
+
+def test_a_builder_base_url_with_credentials_or_the_wrong_scheme_is_a_warning(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with_login = builder_result(monkeypatch, llm_base_url="https://user:hunter2@llm.test/v1", llm_model="m")
+    assert with_login.status == "warn" and "hunter2" not in with_login.message + (with_login.hint or "")
+    assert builder_result(monkeypatch, llm_base_url="ftp://llm.test", llm_model="m").status == "warn"
+
+
+# -- containers of stateful sessions -------------------------------------------------------------------------------------
+
+
+def _open_session(box: str, *, heartbeat_age_s: float) -> str:
+    """A session row in the registry doctor opens (TOOLFORGE_HOME), whose owner last reported `heartbeat_age_s` ago."""
+    import copy
+
+    from conftest import BASE_FILES, BASE_MANIFEST
+
+    from toolforge.models.package import ToolPackage
+    from toolforge.registry import Registry
+    from toolforge.registry.sessions import new_session_id
+
+    with Registry.from_settings(load_settings()) as registry:
+        manifest = copy.deepcopy(BASE_MANIFEST)
+        manifest["version"] = (
+            f"1.0.{len(registry.list_sessions())}"  # one version per session: versions are immutable
+        )
+        version = registry.add_version(ToolPackage(manifest, dict(BASE_FILES)), created_by="test")
+        _, public, digest = new_session_id()
+        registry.open_session(
+            public_id=public,
+            secret_sha256=digest,
+            version_id=version.id,
+            label="counter 0.1.0",
+            owner="o",
+            box=box,
+            now=NOW - heartbeat_age_s,
+            ttl_s=900,
+            max_s=3600,
+        )
+    return public
+
+
+def _session_state(public: str) -> tuple[str, str | None]:
+    from toolforge.registry import Registry
+
+    with Registry.from_settings(load_settings()) as registry:
+        row = registry.get_session(public)
+        assert row is not None
+        return row.state, row.reason
+
+
+def test_the_container_of_a_live_session_is_left_alone_however_old_it_is(pinned: Path) -> None:
+    box = FakeContainer("minilocker-live", age_s=3000)
+    _open_session("minilocker-live", heartbeat_age_s=3)
+    result = cli_doctor.check_leftovers(env_for(FakeClient(containers=[box]), clean=True))
+    assert result.status == "ok" and box.removed == [] and "1 in use by open sessions" in result.message
+
+
+def test_without_clean_a_session_container_is_not_reported_as_a_leak(pinned: Path) -> None:
+    box = FakeContainer("minilocker-live", age_s=3000)
+    _open_session("minilocker-live", heartbeat_age_s=3)
+    result = cli_doctor.check_leftovers(env_for(FakeClient(containers=[box])))
+    assert result.status == "ok" and "older than" not in result.message
+
+
+def test_the_container_of_a_session_whose_server_is_gone_is_a_leak_even_when_young(pinned: Path) -> None:
+    box = FakeContainer("minilocker-orphan", age_s=20)
+    _open_session("minilocker-orphan", heartbeat_age_s=300)
+    warn = cli_doctor.check_leftovers(env_for(FakeClient(containers=[box])))
+    assert warn.status == "warn" and "minilocker-orphan" in warn.message and box.removed == []
+
+
+def test_clean_removes_an_orphaned_session_container_and_marks_the_session_lost(pinned: Path) -> None:
+    orphan = FakeContainer("minilocker-orphan", age_s=20)
+    live = FakeContainer("minilocker-live", age_s=4000)
+    gone = _open_session("minilocker-orphan", heartbeat_age_s=300)
+    alive = _open_session("minilocker-live", heartbeat_age_s=2)
+    result = cli_doctor.check_leftovers(env_for(FakeClient(containers=[orphan, live]), clean=True))
+    assert result.status == "ok" and orphan.removed == [True] and live.removed == []
+    state, reason = _session_state(gone)
+    assert state == "lost" and "doctor" in (reason or "")
+    assert _session_state(alive)[0] == "open"
+
+
+def test_clean_marks_an_orphaned_session_lost_even_when_its_container_is_already_gone(pinned: Path) -> None:
+    gone = _open_session("minilocker-vanished", heartbeat_age_s=300)
+    cli_doctor.check_leftovers(env_for(FakeClient(containers=[]), clean=True))
+    assert _session_state(gone)[0] == "lost"
+
+
+def test_doctor_without_a_registry_still_works(pinned: Path) -> None:
+    old = FakeContainer("minilocker-aaa", age_s=3600)
+    assert cli_doctor.check_leftovers(env_for(FakeClient(containers=[old]))).status == "warn"
