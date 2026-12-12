@@ -65,8 +65,10 @@ STATIC_FILES = {
     "app.js": "text/javascript; charset=utf-8",
     "viz.js": "text/javascript; charset=utf-8",
     "style.css": "text/css; charset=utf-8",
-    # The page's typefaces (Archivo, IBM Plex Mono; SIL OFL, see NOTICE.md), served from here so `font-src 'self'` is enough.
-    "archivo.woff2": "font/woff2",
+    # The page's typefaces (Besley, Source Serif 4, IBM Plex Mono; SIL OFL, see NOTICE.md), served from here so `font-src 'self'` is enough.
+    "besley.woff2": "font/woff2",
+    "source-serif.woff2": "font/woff2",
+    "source-serif-italic.woff2": "font/woff2",
     "plex-mono-400.woff2": "font/woff2",
     "plex-mono-500.woff2": "font/woff2",
     "plex-mono-600.woff2": "font/woff2",

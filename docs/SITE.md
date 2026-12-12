@@ -56,8 +56,8 @@ Edit the files in `site/src/partials/`; they are plain HTML. The rules the tests
 
 ## Look and typefaces
 
-The site and the dashboard share one look, "the foundry catalogue": paper, ink and crimson, ruled tables like a parts catalogue, a stamped tag
-for a status, and dark "room" bands for code and the tour. The colours are the tokens at the top of `site/src/styles.css`; the dark band
+The site's look is "the foundry catalogue": paper, ink and crimson, ruled tables like a parts catalogue, a stamped tag
+for a status, and dark "room" bands for code and the tour. The dashboard shares that palette but has its own layout and motion, "heat and temper" (see `dashboard/static/style.css`): crimson is the brand, indigo marks a gate being worked, forest passed, ochre skipped. The colours are the tokens at the top of `site/src/styles.css`; the dark band
 (`.room`) re-themes everything inside it, so a new section only needs that class.
 
 * Type is Archivo (headings and labels), Source Serif 4 (reading text) and IBM Plex Mono (commands and numbers). All three are SIL OFL 1.1.

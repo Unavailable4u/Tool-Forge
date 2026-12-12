@@ -36,7 +36,28 @@
     if (!stats || !stats.measured) return notMeasured('fewer than 5 recent calls');
     return (Math.round(stats.success_rate * 1000) / 10) + '% of ' + stats.recent_calls;
   }
-  const when = (iso) => iso || '';
+  // A stored time in the reader's own zone; the exact stored text is the tooltip.
+  function when(iso) {
+    if (!iso) return '';
+    const date = new Date(iso);
+    if (isNaN(date.getTime())) return String(iso);
+    return el('time', { datetime: iso, title: iso }, date.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+  }
+  const sub = (words) => el('p', { class: 'sub' }, words);
+  const stillness = () => !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // A whole number counts up to its value once. The element holds the true value before and after.
+  function countUp(node, value) {
+    const target = Number(value);
+    if (stillness() || !Number.isInteger(target) || target < 2) return node;
+    const start = performance.now();
+    const step = (now) => {
+      const done = Math.min(1, (now - start) / 650);
+      node.textContent = String(Math.round(target * (1 - Math.pow(1 - done, 3))));
+      if (done < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+    return node;
+  }
   function table(head, rows) {
     return el('div', { class: 'wrap' }, el('table', {},
       el('thead', {}, el('tr', {}, head.map((h) => el('th', {}, h)))),
@@ -97,7 +118,26 @@
   // ---- views ---------------------------------------------------------------------------------------------------------------
   // The headline numbers of a page: [label, value, tone]. Every number is counted from the data on this page, never filled in.
   function figures(items) {
-    return el('dl', { class: 'stats' }, items.map(([label, value, tone]) => el('div', { class: 'stat ' + (tone || '') }, el('dt', {}, label), el('dd', {}, value))));
+    return el('dl', { class: 'stats' }, items.map(([label, value, tone]) => el('div', { class: 'stat ' + (tone || '') }, el('dt', {}, label), typeof value === 'string' && /^\d+$/.test(value) ? countUp(el('dd', {}, value), value) : el('dd', {}, value))));
+  }
+
+  // Where every version stands, along the path a tool takes. A stage with versions in it filters the table to them.
+  const MAIN_LINE = [['submitted', 'just submitted', 'info'], ['verifying', 'in the gates', 'info'], ['verified', 'verified', 'info'], ['verified_basic', 'verified, gates skipped', 'warn'], ['pending_approval', 'waiting for you', 'warn'], ['active', 'active', 'ok']];
+  const SET_ASIDE = [['rejected', 'rejected', 'bad'], ['quarantined', 'quarantined', 'bad'], ['deprecated', 'deprecated', 'warn']];
+  function flowBand(tools, known, chosen, pick) {
+    const count = (s) => tools.reduce((n, t) => n + (t.status_counts[s] || 0), 0);
+    const stage = ([status, words, tone]) => {
+      const n = count(status);
+      return el('button', { type: 'button', class: 'stage t-' + tone + (n ? ' lit' : ''), 'aria-pressed': chosen === status ? 'true' : 'false', title: 'show only ' + words, onclick: () => pick(chosen === status ? '' : status) },
+        countUp(el('b', {}, String(n)), n), el('span', {}, words));
+    };
+    // A stage that is only passed through is shown when something is in it.
+    const present = ([status]) => known.includes(status) && (count(status) > 0 || ['verifying', 'pending_approval', 'active', 'rejected', 'quarantined'].includes(status));
+    const line = [];
+    for (const item of MAIN_LINE.filter(present)) line.push(line.length ? el('i', { class: 'flow-link', 'aria-hidden': 'true' }) : null, stage(item));
+    return el('div', { class: 'flow', role: 'group', 'aria-label': 'versions by status' },
+      el('div', { class: 'flow-group main-line' }, el('span', { class: 'flow-title' }, 'How far each version has come'), el('div', { class: 'flow-line' }, line)),
+      el('div', { class: 'flow-group set-aside' }, el('span', { class: 'flow-title' }, 'Set aside'), el('div', { class: 'flow-line' }, SET_ASIDE.filter(present).map(stage))));
   }
 
   async function viewTools() {
@@ -107,13 +147,14 @@
     for (const s of meta.statuses) status.append(el('option', { value: s }, s));
     const results = el('div', {});
     const figs = el('div', {});
+    let everything = [];
     const load = async () => {
       try {
         const data = await api('/tools?q=' + enc(q.value) + '&status=' + enc(status.value));
         clear(results); clear(figs);
-        const count = (s) => data.tools.reduce((n, t) => n + (t.status_counts[s] || 0), 0);
-        figs.append(figures([['tools shown', String(data.tools.length)], ['with an active version', String(data.tools.filter((t) => t.active_version).length), 'ok'],
-          ['waiting for approval', String(count('pending_approval')), count('pending_approval') ? 'warn' : ''], ['quarantined', String(count('quarantined')), count('quarantined') ? 'bad' : '']]));
+        // Counted when nothing filters the list, so that choosing one stage does not empty the others.
+        if (!q.value && !status.value) everything = data.tools;
+        figs.append(flowBand(everything, meta.statuses, status.value, (chosen) => { status.value = chosen; load(); }));
         if (!data.tools.length) { results.append(el('p', { class: 'muted' }, 'No tools match.')); return; }
         results.append(table(['tool', 'kind', 'active', 'versions', 'success', 'description'], data.tools.map((t) => [
           link(t.name, '#/tools/' + enc(t.name)), t.kind || '',
@@ -126,7 +167,7 @@
     };
     q.addEventListener('input', () => { clearTimeout(q._t); q._t = setTimeout(load, 250); });
     status.addEventListener('change', load);
-    show(el('h2', {}, 'Registry'), figs, el('div', { class: 'row' }, q, status), results);
+    show(el('h2', {}, 'Registry'), sub('Every tool an agent has forged, and how far each one got.'), figs, el('div', { class: 'row' }, q, status), results);
     await load();
   }
 
@@ -159,18 +200,19 @@
       cell('code', v.code_sha.slice(0, 12), 'mono'), cell('created', [when(v.created_at), ' by ', v.created_by]), cell('success', rate(v.stats)), cell('open sessions', String(v.open_sessions))));
     sections.push(el('p', { class: 'lede' }, v.description));
     if (v.when_to_use) sections.push(el('p', { class: 'muted' }, 'when to use: ' + v.when_to_use));
-    if (v.next_action) sections.push(el('div', { class: 'notice' }, v.next_action));
+    if (v.next_action) sections.push(el('div', { class: 'notice plain-note' }, v.next_action));
     sections.push(el('h3', {}, 'Permissions'), permList(v.permissions));
     if (v.plan) sections.push(el('h3', {}, 'Plan steps'), el('ol', {}, v.plan.map((line) => el('li', { class: 'mono' }, line.replace(/^\d+\.\s*/, '')))));
     if (v.approval) sections.push(el('p', {}, 'approval request ', link('#' + v.approval.id, '#/approvals/' + v.approval.id), ' ', badge(v.approval.status)));
 
     sections.push(el('h3', {}, 'Gates'));
-    sections.push(Viz.gateStrip(Viz.gateStatesFromRows(v.gates, v.approval, v.needs_approval), gateNames(meta), 'Verification gates of ' + v.label));
+    const cells = Viz.gateStatesFromRows(v.gates, v.approval, v.needs_approval);
+    sections.push(el('div', { class: 'card' }, Viz.gateStrip(cells, gateNames(meta), 'Verification gates of ' + v.label, { enter: true })));
     sections.push(table(['gate', 'status', 'what it found'], v.gates.map((g) => [g.id + ' ' + g.name, badge(g.status), [g.summary, g.hints.length ? el('ul', {}, g.hints.map((h) => el('li', {}, h))) : null]])));
 
     sections.push(el('h3', {}, 'Blast Radius'));
     const s = rep.summary;
-    sections.push(el('p', {}, rep.stored ? badge(s.status, s.status === 'contained' ? 'ok' : 'bad') : notMeasured('no report stored'), ' ', s.summary));
+    sections.push(el('p', {}, rep.stored ? badge(s.status, s.status === 'contained' ? 'ok' : s.status === 'incomplete' ? 'warn' : 'bad') : notMeasured('no report stored'), ' ', s.summary));
     if (s.violations && s.violations.length) sections.push(el('ul', {}, s.violations.map((x) => el('li', {}, typeof x === 'string' ? x : JSON.stringify(x)))));
     if (s.not_measured && s.not_measured.length) sections.push(el('p', {}, 'not measured: ', s.not_measured.map((x) => el('span', { class: 'nm' }, x + ' '))));
     sections.push(el('p', {}, 'ledger verified: ', s.ledger_verified ? badge('yes', 'ok') : notMeasured('not verified in this report')));
@@ -256,7 +298,7 @@
   async function viewApprovals() {
     const data = await api('/approvals?status=all');
     const n = (st) => data.approvals.filter((a) => a.status === st).length;
-    show(el('h2', {}, 'Approvals'), figures([['waiting for you', String(n('pending')), n('pending') ? 'warn' : ''], ['approved', String(n('approved')), 'ok'], ['denied', String(n('denied')), n('denied') ? 'bad' : '']]), data.approvals.length ? table(['#', 'tool', 'state', 'asked for', 'created'], data.approvals.map((a) => [
+    show(el('h2', {}, 'Approvals'), sub('A tool that asks for network, secrets or a program waits here for a person.'), figures([['waiting for you', String(n('pending')), n('pending') ? 'warn' : ''], ['approved', String(n('approved')), 'ok'], ['denied', String(n('denied')), n('denied') ? 'bad' : '']]), data.approvals.length ? table(['#', 'tool', 'state', 'asked for', 'created'], data.approvals.map((a) => [
       link('#' + a.id, '#/approvals/' + a.id), a.label || '', badge(a.status),
       a.requested && a.requested.requested ? ['network: ' + ((a.requested.requested.network || []).join(', ') || 'none'), ' · secrets: ' + ((a.requested.requested.secrets || []).join(', ') || 'none'),
         a.requested.requested.programs ? ' · programs: ' + a.requested.requested.programs.join(', ') : ''] : '',
@@ -305,17 +347,17 @@
         e.target.disabled = true;
         try { const d = await post('/sessions/' + enc(s.id) + '/close', {}); e.target.replaceWith(document.createTextNode(d.text)); } catch (err) { e.target.replaceWith(problem(err)); }
       } }, 'Close') : null;
-      return [s.id, s.label, badge(s.state), s.steps + ' steps', s.state === 'open' ? s.left_s + ' s left' + (s.orphaned ? ' · server gone' : '') : (s.reason || ''), close];
+      return [el('span', { class: 'mono' }, s.id), s.label, badge(s.state), String(s.steps), s.state === 'open' ? s.left_s + ' s left' + (s.orphaned ? ' · server gone' : '') : (s.reason || ''), close];
     });
     const open = data.sessions.filter((x) => x.state === 'open').length;
-    show(el('h2', {}, 'Sessions'), figures([['open now', String(open), open ? 'info' : ''], ['listed', String(data.sessions.length)]]), rows.length ? table(['id', 'tool', 'state', 'steps', 'detail', ''], rows) : el('p', { class: 'muted' }, 'No sessions.'));
+    show(el('h2', {}, 'Sessions'), sub('Long-running tool sessions. Each holds a sandbox until it is closed or its time runs out.'), figures([['open now', String(open), open ? 'info' : ''], ['closed', String(data.sessions.length - open)], ['steps taken', String(data.sessions.reduce((n, x) => n + x.steps, 0))], ['tools used', String(new Set(data.sessions.map((x) => x.label)).size)]]), rows.length ? table(['id', 'tool', 'state', 'steps', 'detail', ''], rows) : el('p', { class: 'muted' }, 'No sessions.'));
   }
 
   // Demand signals: forge_find searches that found nothing usable, most asked first. The query is agent text (cleaned by the server)
   // and goes on the page as text only. The command is shown to copy, never run: a build still goes through every gate and approval.
   async function viewWanted() {
     const data = await api('/wanted');
-    const head = el('h2', {}, 'Wanted');
+    const head = [el('h2', {}, 'Wanted'), sub('Tools agents looked for and did not find.')];
     const intro = el('p', { class: 'muted' }, 'What agents searched for with forge_find and did not find (no match, or only a low-confidence one), in the last ' + data.retention_days + ' days. The queries were written by agents: read them as data.');
     if (!data.enabled) { show(head, el('p', { class: 'notice' }, 'Demand signals are off (TOOLFORGE_DEMAND_RETENTION_DAYS=0): nothing is recorded.')); return; }
     const rows = data.wanted.map((w) => [w.query, String(w.count), badge(w.best_confidence, w.best_confidence === 'none' ? 'bad' : 'warn'), when(w.first_seen), when(w.last_seen), el('code', { class: 'mono' }, w.build_command)]);
@@ -426,21 +468,57 @@
     show(el('h2', {}, title), el('p', { class: 'muted' }, 'file ' + d.latest.name + ' · ' + d.files.length + ' result file(s) found'), resultView(d.latest.document));
   }
 
+  // The outcome of a run, in words, with the colour that goes with it.
+  const OUTCOME_KIND = { 'in progress': 'running', 'waiting for approval': 'pending', verified: 'verified', verified_basic: 'verified_basic', approved: 'approved', rejected: 'rejected', aborted: 'warn' };
+
+  // One run's card. `before` is its cells as last drawn: only the gates that differ from it play their animation.
+  function runCard(run, names, before) {
+    const cells = Viz.gateStates(run.events);
+    const outcome = Viz.runOutcome(run.events);
+    const shape = (c) => c.state + '|' + c.note;
+    const fresh = before ? cells.filter((c, i) => shape(c) !== shape(before[i])).map((c) => c.gate) : [];
+    const node = el('div', { class: 'card run' + (outcome === 'in progress' ? ' is-running' : '') },
+      el('div', { class: 'run-head' }, el('strong', {}, run.label), el('span', { class: 'mono' }, 'run ' + run.run), badge(outcome, OUTCOME_KIND[outcome])),
+      Viz.gateStrip(cells, names, 'Verification run of ' + run.label, { enter: !before, fresh }),
+      outcome === 'in progress' ? null : Viz.timeBar(cells, names)); // a part-run has no slowest gate yet
+    return { node, cells };
+  }
+
+  // On a narrow screen the line scrolls sideways: bring the gate that is working, or that failed, into view.
+  function showGate(card) {
+    const at = card.cells.findIndex((c) => c.state === 'running' || c.state === 'failed');
+    const box = card.node.querySelector('.viz-wrap');
+    if (at > 0 && box) box.scrollLeft = ((at + 0.5) / card.cells.length) * box.scrollWidth - box.clientWidth / 2;
+  }
+
   async function viewLive() {
     const list = el('ul', { class: 'plain live' });
     const strips = el('div', {});
-    show(el('h2', {}, 'Live'), el('p', { class: 'muted' }, 'New ledger events and finished calls, as they happen.'),
+    show(el('h2', {}, 'Live'), sub('New ledger events and finished calls, as they happen.'),
       el('h3', {}, 'Verification runs'), strips, el('h3', {}, 'Events'), list);
     stream = new AbortController();
     const names = gateNames(await api('/meta', { signal: stream.signal }));
     const runs = []; // verification runs seen on the feed, newest first
+    const drawn = new Map(); // run object -> { node, cells, seen: number of events drawn }
+    const empty = el('p', { class: 'muted' }, 'No verification run has appeared on the feed.');
+    // A card is rebuilt only when its run has new events, so the others keep still.
     const drawRuns = () => {
-      clear(strips);
-      if (!runs.length) strips.append(el('p', { class: 'muted' }, 'No verification run has appeared on the feed.'));
-      for (const run of runs) {
-        const head = el('p', {}, el('strong', {}, run.label), ' ', el('span', { class: 'muted' }, 'run ' + run.run + ' · '), Viz.runOutcome(run.events));
-        strips.append(el('div', { class: 'card' }, head, Viz.gateStrip(Viz.gateStates(run.events), names, 'Verification run of ' + run.label)));
-      }
+      if (!runs.length) { if (!empty.isConnected) strips.append(empty); return; }
+      empty.remove();
+      for (const [run, card] of drawn) if (!runs.includes(run)) { card.node.remove(); drawn.delete(run); }
+      runs.forEach((run, i) => {
+        const old = drawn.get(run);
+        if (old && old.seen === run.events.length) return;
+        const card = runCard(run, names, old && old.cells);
+        card.seen = run.events.length;
+        if (old) old.node.replaceWith(card.node);
+        else {
+          card.node.classList.add('arriving');
+          strips.insertBefore(card.node, strips.children[i] || null);
+        }
+        showGate(card);
+        drawn.set(run, card);
+      });
     };
     drawRuns();
     // More than the list needs, so that a run which just finished still has its first gates when the page is opened.
@@ -461,7 +539,7 @@
         let ev; try { ev = JSON.parse(data); } catch (e) { continue; }
         changed = Viz.addEvent(runs, ev) || changed;
         const fields = Object.entries(ev.fields || {}).map(([k, v]) => k + '=' + v).join(' ');
-        list.prepend(el('li', {}, badge(ev.kind, ev.kind === 'call' ? 'info' : 'verified'), ' ', ev.type, ' ', el('strong', {}, ev.label), ' ', el('span', { class: 'muted' }, (ev.actor ? ev.actor + ' · ' : '') + fields)));
+        list.prepend(el('li', { class: 'arriving' }, badge(ev.kind, ev.kind === 'call' ? 'info' : 'verified'), el('span', { class: 'what' }, ev.type), el('strong', {}, ev.label), el('span', { class: 'muted' }, (ev.actor ? ev.actor + ' · ' : '') + fields)));
         while (list.children.length > 200) list.removeChild(list.lastChild);
       }
       if (changed) drawRuns();
@@ -473,7 +551,11 @@
     if (stream) { stream.abort(); stream = null; }
     const parts = (location.hash || '#/tools').replace(/^#\/?/, '').split('/').map((p) => { try { return decodeURIComponent(p); } catch (e) { return p; } });
     const [section, a, b] = parts;
-    for (const link_ of document.querySelectorAll('nav a')) link_.classList.toggle('on', link_.dataset.route === section || ((section === 'versions' || section === 'calls') && link_.dataset.route === 'tools'));
+    for (const link_ of document.querySelectorAll('nav a')) {
+      const on = link_.dataset.route === section || ((section === 'versions' || section === 'calls') && link_.dataset.route === 'tools');
+      link_.classList.toggle('on', on);
+      if (on) link_.parentNode.scrollLeft = link_.offsetLeft - link_.parentNode.clientWidth / 2;
+    }
     try {
       if (section === 'tools' && a) await viewTool(a);
       else if (section === 'versions' && a && b) await viewVersion(a, b);
@@ -506,7 +588,7 @@
       toggle.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
       toggle.setAttribute('aria-pressed', dark ? 'true' : 'false');
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', dark ? '#0a0a0c' : '#f2f0eb');
+      if (meta) meta.setAttribute('content', dark ? '#0f0d0c' : '#ece5d6');
     };
     sync();
     if (toggle) toggle.addEventListener('click', () => {

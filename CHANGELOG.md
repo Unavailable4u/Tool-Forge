@@ -31,6 +31,15 @@ Added after the notes below were written; the version number did not change.
 * `TOOLFORGE_DASHBOARD_TOKEN` still works, as an admin named `legacy`, and is deprecated. The agent's token never opens the dashboard and an
   operator token never opens the MCP port. `operators.json` is not part of a registry backup.
 
+### Dashboard redesign
+
+Added after the notes below were written; the version number did not change.
+
+* New look for the operator dashboard: the Next Inc. paper, ink and crimson palette with indigo for a gate being worked, forest for passed and ochre for skipped, Besley and Source Serif 4, light and dark.
+* Verification runs are drawn as an animated forge line with a gate-time bar, the Blast Radius as a containment wall, and the registry page
+  shows how far each version has come and filters by it. Motion stops for readers who ask for reduced motion.
+* A faint static paper grain sits behind the page (as on the Next Inc. site), and code blocks get a rule border in the dark theme.
+
 ### Visual evidence
 
 Added after the notes below were written; the version number did not change.

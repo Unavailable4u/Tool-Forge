@@ -105,12 +105,14 @@ stands for something that was not checked.
 
 ## The pictures
 
-Three things are drawn, as SVG written by `static/viz.js`; there is no chart library and no image file. Each is drawn from the same data as
+Four things are drawn, as SVG written by `static/viz.js`; there is no chart library and no image file. Each is drawn from the same data as
 the list or table beside it, which stays on the page. A value that was not measured is hatched and says so in words; it is never a zero or a
 tick. Every state is a word and an outline style as well as a colour, each picture has a `<title>` and a `<desc>` that say it in words, nothing
-moves, and all text is set with `textContent`. Drawing a picture reads stored or streamed data only.
+all text is set with `textContent`. Drawing a picture reads stored or streamed data only. Motion is CSS only, repeats no information that the
+picture does not also show standing still, and is turned off for a reader who asks for reduced motion.
 
-**Gate strip** (Live and Version). Seven cells, G1 to G7, with the short names from `GATE_INFO`. A cell is `pending`, `running`, `passed`,
+**Gate strip**, drawn as a forge line (Live and Version). Seven stations on a rail, G1 to G7, with the short names from `GATE_INFO`; G7 is a
+round seal. The running station is struck by a hammer, and on Live only a gate that has just changed animates. A cell is `pending`, `running`, `passed`,
 `failed`, `skipped` (dashed) or `unknown` (hatched).
 
 * On **Live**, a strip is built from the events of one verification run (at most the eight newest runs; the page asks for the last 100 events,
@@ -121,8 +123,11 @@ moves, and all text is set with `textContent`. Drawing a picture reads stored or
 * On **Version**, the strip is built from the stored gate rows, which have no durations. G7 is the approval request's state, or `skipped`,
   `not needed` for a version that asks for no approval. Rows left by an older run after a failed gate are not drawn.
 
-**Blast Radius** (Version). The sandbox as a boundary, with one row per area the stored report has: `clean`, `found` (with a count, and an arrow
-crossing the boundary), `not applicable` or `not measured`. A row adds up what the containment run and the sampled real calls saw, and takes
+**Gate time** (Live, finished runs). One bar split by the measured `duration_ms` of each gate, the slowest one highlighted and named under it.
+With no measured time nothing is drawn.
+
+**Blast Radius** (Version). The tool, a containment wall, and one line out per area the stored report has, each ending at its row: `clean` (the
+line stops at the wall), `found` (with a count, and the line breaks through it), `not applicable` or `not measured`. A row adds up what the containment run and the sampled real calls saw, and takes
 into account every violation the verdict names, so no row is `clean` while the verdict names something in it. A touched decoy is outlined
 heavily and says `DECOY TOUCHED`. An area the picture does not know gets a row under its own name and is never `clean`. When the ledger did not
 verify, the whole picture is hatched with `ledger not verified`, and only what was found keeps its word. With no stored report nothing is drawn.
@@ -202,13 +207,13 @@ A description, a gate hint or a report line is text from a stranger. The server 
 gains an HTML sink (`innerHTML`, `insertAdjacentHTML`, `document.write`, `eval` and the rest). The one place server HTML is shown, MiniLocker's own
 rendering of the Blast Radius report, goes into a frame with an empty `sandbox` attribute and is served with a policy that allows no script. The page's
 content-security policy allows scripts from itself only and has no inline script. It allows fonts from itself only (`font-src 'self'`): the
-page is set in Archivo and IBM Plex Mono, four files in `static/` that `tests/test_dashboard_static.py` checks are the only thing the stylesheet can load. A description the injection scanner suspects carries a `flagged` badge.
+page is set in Besley, Source Serif 4 and IBM Plex Mono, six files in `static/` that `tests/test_dashboard_static.py` checks are the only thing the stylesheet can load. A description the injection scanner suspects carries a `flagged` badge.
 
 ## Limits
 
 * Ledger events on the live page come from at most the 5,000 most recently changed ledger files per poll; call completions come from the registry and are
   not affected. Ledger verification reads at most 8 MB per file and 100 files per request.
-* A real browser exercises only the pictures: the Live strip, the Version page's strip and Blast Radius, and the two pages with plots
+* A real browser exercises mainly the pictures: the Live strip, the Version page's strip and Blast Radius, and the two pages with plots
   (`tests/browser/test_dashboard_browser.py`, headless Chromium). The rest of the page was checked by reading its source, by `node --check` and
   by the tests that drive the API.
 * One dashboard process and one registry. Operators are named and have a role, but there are no passwords or accounts, and a command-line name is a claim (see [Operators and roles](#operators-and-roles)).

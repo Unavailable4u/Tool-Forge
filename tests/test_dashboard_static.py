@@ -113,7 +113,14 @@ def test_the_page_files_are_packaged_and_the_server_returns_them(tmp_path) -> No
         )
 
 
-FONTS = ("archivo.woff2", "plex-mono-400.woff2", "plex-mono-500.woff2", "plex-mono-600.woff2")
+FONTS = (
+    "besley.woff2",
+    "source-serif.woff2",
+    "source-serif-italic.woff2",
+    "plex-mono-400.woff2",
+    "plex-mono-500.woff2",
+    "plex-mono-600.woff2",
+)
 
 
 def test_the_typefaces_are_packaged_and_served_as_fonts_from_the_page_itself(tmp_path) -> None:

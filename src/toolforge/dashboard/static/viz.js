@@ -189,28 +189,115 @@
   }
 
   // ---- gate pipeline: picture ----------------------------------------------------------------------------------------------
-  const CELL = 104;
-  const GAP = 6;
+  // The forge line: one hexagonal station per gate on a rail. The rail fills behind a tool as it moves on, the station that is
+  // working is struck by a hammer, and the last station, the person's approval, is a round seal. All motion is CSS (style.css).
+  const CELL = 150;
+  const RAIL_Y = 62;
+  const RADIUS = 33;
   const gateName = (names, id) => (names && own(names, id) ? names[id] : id);
   const durationText = (ms) => (ms === null ? '' : ms + ' ms');
 
-  function gateStrip(states, names, title) {
+  const round1 = (v) => Math.round(v * 10) / 10;
+  const hexagon = (cx, cy, r) => 'M' + [0, 1, 2, 3, 4, 5].map((i) => round1(cx + r * Math.cos(i * Math.PI / 3)) + ' ' + round1(cy + r * Math.sin(i * Math.PI / 3))).join(' L') + ' Z';
+  const circle = (cx, cy, r) => 'M' + (cx - r) + ' ' + cy + ' a' + r + ' ' + r + ' 0 1 0 ' + 2 * r + ' 0 a' + r + ' ' + r + ' 0 1 0 ' + -2 * r + ' 0 Z';
+  const path = (d, cls, extra) => node('path', { d, class: cls, ...extra });
+
+  const ICONS = {
+    passed: 'M-12 1 l8 8 l16 -18',
+    failed: 'M-10 -10 l20 20 M10 -10 l-20 20',
+    skipped: 'M-12 -8 l9 8 l-9 8 M2 -8 l9 8 l-9 8',
+    unknown: 'M-7 -7 q0 -7 7 -7 t7 7 q0 4 -4 6 t-3 7 M0 12 v1',
+    pending: 'M-9 0 h1 M0 0 h1 M9 0 h1',
+  };
+
+  // What is drawn inside a station: a mark for its state, or the hammer at work.
+  function stationMark(cx, state) {
+    const at = node('g', { transform: 'translate(' + cx + ' ' + RAIL_Y + ')' });
+    if (state !== 'running') {
+      at.appendChild(path(ICONS[own(ICONS, state) ? state : 'unknown'], 'v-icon', { pathLength: 1 }));
+      return at;
+    }
+    const hammer = node('g', { class: 'v-hammer' });
+    hammer.appendChild(path('M13 13 L-4 -4', 'v-handle'));
+    hammer.appendChild(path('M-15 -5 L-5 -15 L4 -6 L-6 4 Z', 'v-hammerhead'));
+    at.appendChild(hammer);
+    at.appendChild(path('M-15 14 h22', 'v-anvil'));
+    for (const [n, d] of [[1, 'M-15 9 l-9 -5'], [2, 'M-11 7 l-4 -11'], [3, 'M-17 13 l-11 2']]) at.appendChild(path(d, 'v-spark v-spark-' + n));
+    return at;
+  }
+
+  // The rail between two stations says whether the tool got across.
+  function railState(before, after) {
+    if (before.state === 'failed') return 'broken';
+    if (after.state === 'running') return 'flow';
+    if ((before.state === 'passed' || before.state === 'skipped') && after.state !== 'pending') return 'done';
+    return 'idle';
+  }
+
+  // `opts.enter` plays the whole line once; `opts.fresh` names the gates that have just changed, so only they play.
+  function gateStrip(states, names, title, opts) {
     const cells = list(states);
+    const fresh = new Set(list(opts && opts.fresh));
     const words = cells.map((c) => c.gate + ' ' + gateName(names, c.gate) + ': ' + c.state + (c.duration_ms === null ? '' : ', ' + durationText(c.duration_ms)) + (c.note ? ' (' + c.note + ')' : '')).join('. ') + '.';
-    const width = cells.length * CELL + (cells.length - 1) * GAP + 4;
-    const { svg, hatch } = picture(width, 96, title || 'Verification gates', words, 'v-gates');
+    const { svg, hatch } = picture(cells.length * CELL, 176, title || 'Verification gates', words, 'v-gates' + (opts && opts.enter ? ' v-enter' : ''));
+    const cx = (i) => CELL / 2 + i * CELL;
+    for (let i = 1; i < cells.length; i++) {
+      const from = cx(i - 1) + RADIUS + 6;
+      const to = cx(i) - RADIUS - 6;
+      const state = railState(cells[i - 1], cells[i]);
+      svg.appendChild(path('M' + from + ' ' + RAIL_Y + ' H' + to, 'v-rail v-at-' + i));
+      if (state !== 'idle') {
+        const changed = fresh.has(cells[i].gate) ? ' v-fresh' : '';
+        svg.appendChild(path('M' + from + ' ' + RAIL_Y + ' H' + to, 'v-link v-link-' + state + ' v-at-' + i + changed, state === 'flow' ? null : { pathLength: 1 }));
+      }
+    }
     cells.forEach((c, i) => {
-      const x = 2 + i * (CELL + GAP);
-      const group = node('g', { class: 'v-cell v-' + c.state, 'data-gate': c.gate, 'data-state': c.state });
-      group.appendChild(node('rect', { x, y: 2, width: CELL, height: 60, rx: 6, class: 'v-box', fill: c.state === 'unknown' ? hatch : null }));
-      group.appendChild(text(x + CELL / 2, 18, c.gate, 'v-strong', { 'text-anchor': 'middle' }));
-      group.appendChild(text(x + CELL / 2, 35, gateName(names, c.gate), 'v-small', { 'text-anchor': 'middle' }));
-      group.appendChild(text(x + CELL / 2, 53, c.state, 'v-word', { 'text-anchor': 'middle' }));
-      group.appendChild(text(x + CELL / 2, 76, durationText(c.duration_ms), 'v-small v-muted', { 'text-anchor': 'middle' }));
-      group.appendChild(text(x + CELL / 2, 91, c.note, 'v-small v-muted', { 'text-anchor': 'middle' }));
+      const x = cx(i);
+      const group = node('g', { class: 'v-cell v-' + c.state + ' v-at-' + i + (fresh.has(c.gate) ? ' v-fresh' : ''), 'data-gate': c.gate, 'data-state': c.state });
+      const seal = i === APPROVAL;
+      group.appendChild(text(x, 16, c.gate, 'v-id', { 'text-anchor': 'middle' }));
+      if (c.state === 'running') group.appendChild(path(hexagon(x, RAIL_Y, RADIUS + 3), 'v-halo'));
+      group.appendChild(path(seal ? circle(x, RAIL_Y, RADIUS) : hexagon(x, RAIL_Y, RADIUS + 3), 'v-box', { fill: c.state === 'unknown' ? hatch : null }));
+      if (seal) group.appendChild(path(circle(x, RAIL_Y, RADIUS - 6), 'v-seal'));
+      group.appendChild(stationMark(x, c.state));
+      group.appendChild(text(x, 116, gateName(names, c.gate), 'v-name', { 'text-anchor': 'middle' }));
+      group.appendChild(text(x, 136, c.state, 'v-word', { 'text-anchor': 'middle' }));
+      group.appendChild(text(x, 155, durationText(c.duration_ms), 'v-small v-muted', { 'text-anchor': 'middle' }));
+      group.appendChild(text(x, 171, c.note, 'v-small v-muted', { 'text-anchor': 'middle' }));
       svg.appendChild(group);
     });
     return scroller(svg);
+  }
+
+  // ---- where a run's time went ---------------------------------------------------------------------------------------------
+  const seconds = (ms) => (ms >= 1000 ? (Math.round(ms / 100) / 10) + ' s' : ms + ' ms');
+  // One bar, split by the measured durations of the gates. Null when no gate reported any time: nothing is drawn rather than a guess.
+  function timeBar(states, names) {
+    const timed = list(states).filter((c) => isNum(c.duration_ms) && c.duration_ms > 0);
+    const total = timed.reduce((n, c) => n + c.duration_ms, 0);
+    if (!total) return null;
+    const slowest = timed.reduce((a, b) => (b.duration_ms > a.duration_ms ? b : a));
+    const words = 'Gate time ' + seconds(total) + '. Slowest: ' + gateName(names, slowest.gate) + ', ' + seconds(slowest.duration_ms) + '.';
+    const W = 1050;
+    const { svg } = picture(W, 10, 'Where the time went', words, 'v-time');
+    let x = 0;
+    for (const c of timed) {
+      const w = (W * c.duration_ms) / total;
+      const seg = node('rect', { x: round1(x), y: 0, width: round1(Math.max(w - 2, 1)), height: 10, rx: 2, class: 'v-slice' + (c.gate === slowest.gate ? ' v-slowest' : '') });
+      const tip = node('title', {});
+      tip.textContent = c.gate + ' ' + gateName(names, c.gate) + ': ' + durationText(c.duration_ms);
+      seg.appendChild(tip);
+      svg.appendChild(seg);
+      x += w;
+    }
+    const caption = document.createElement('p');
+    caption.className = 'viz-caption';
+    caption.textContent = words;
+    const box = document.createElement('div');
+    box.className = 'viz-timebar';
+    box.appendChild(svg);
+    box.appendChild(caption);
+    return box;
   }
 
   // ---- Blast Radius: logic -------------------------------------------------------------------------------------------------
@@ -337,33 +424,59 @@
   }
 
   // ---- Blast Radius: picture -----------------------------------------------------------------------------------------------
+  // The tool sits on the left and a containment wall stands between it and what it could have harmed. Each area of the report is a
+  // line out from the tool: a clean one is stopped at the wall, a found one breaks through it, an unread one is dotted.
   function blastRadius(report) {
     const model = blastModel(report);
     if (!model) return null;
-    const ROW = 54;
-    const height = 52 + model.rows.length * ROW + 8;
+    const ROW = 62;
+    const TOP = 46;
+    const height = Math.max(TOP + model.rows.length * ROW + 10, 300);
     const ledgerWords = model.verified ? 'ledger verified' : 'ledger not verified';
     const desc = 'Verdict ' + model.verdict + ', ' + ledgerWords + '. ' + model.rows.map((r) => r.label + ': ' + STATE_WORDS[r.state] + (r.count === null ? '' : ' (' + r.count + ')') + (r.decoy ? ', a decoy was touched' : '') + (r.detail ? ', ' + r.detail : '')).join('. ') + '.';
-    const { svg, hatch } = picture(720, height, 'Blast Radius: what the tool touched or tried', desc, 'v-blast');
-    svg.appendChild(node('rect', { x: 2, y: 2, width: 640, height: height - 4, rx: 10, class: 'v-boundary' }));
+    const { svg, hatch } = picture(960, height, 'Blast Radius: what the tool touched or tried', desc, 'v-blast');
+    const core = { x: 112, y: TOP + (model.rows.length * ROW - 8) / 2 };
+    const left = 376;
+    const wall = 184;
+    const mid = (i) => TOP + i * ROW + (ROW - 8) / 2;
+    const breached = model.rows.some((r) => r.state === 'found');
+
+    const reach = Math.atan2(Math.max(core.y - mid(0), 60) + 26, left - core.x);
+    const onWall = (angle, r) => round1(core.x + r * Math.cos(angle)) + ' ' + round1(core.y + r * Math.sin(angle));
+    svg.appendChild(path('M' + onWall(-reach, wall) + ' A' + wall + ' ' + wall + ' 0 0 1 ' + onWall(reach, wall), 'v-boundary', { pathLength: 1 }));
     svg.appendChild(text(16, 24, 'sandbox boundary', 'v-small v-muted'));
-    svg.appendChild(text(626, 24, ledgerWords, 'v-word', { 'text-anchor': 'end' }));
+    svg.appendChild(text(940, 24, ledgerWords, 'v-word v-ledger', { 'text-anchor': 'end' }));
+    for (let n = 1; n <= 3; n++) svg.appendChild(path(circle(core.x, core.y, 104), 'v-wave v-wave-' + n + (breached ? ' v-wave-found' : '')));
+
     model.rows.forEach((r, i) => {
-      const y = 38 + i * ROW;
-      const group = node('g', { class: 'v-row v-' + r.state + (r.decoy ? ' v-decoy' : ''), 'data-dimension': r.name, 'data-state': r.state });
-      group.appendChild(node('rect', { x: 14, y, width: 616, height: ROW - 8, rx: 6, class: 'v-box', fill: r.state === 'not_measured' ? hatch : null }));
-      group.appendChild(text(26, y + 19, cut(r.label, 28), 'v-strong'));
-      group.appendChild(text(260, y + 19, STATE_WORDS[r.state] + (r.count === null ? '' : ': ' + r.count), 'v-word'));
-      if (r.decoy) group.appendChild(text(618, y + 19, 'DECOY TOUCHED', 'v-alarm', { 'text-anchor': 'end' }));
-      group.appendChild(text(26, y + 37, cut(r.detail, 92), 'v-small v-muted'));
-      if (r.state === 'found') { // it reached for the boundary
-        group.appendChild(node('line', { x1: 630, y1: y + 23, x2: 700, y2: y + 23, class: 'v-reach' }));
-        group.appendChild(node('path', { d: 'M700 ' + (y + 16) + ' L714 ' + (y + 23) + ' L700 ' + (y + 30) + ' Z', class: 'v-head' }));
+      const angle = Math.atan2(mid(i) - core.y, left - core.x);
+      const out = node('g', { class: 'v-spoke v-spoke-' + r.state + ' v-at-' + i });
+      if (r.state === 'found') {
+        out.appendChild(path('M' + core.x + ' ' + core.y + ' L' + left + ' ' + mid(i), 'v-reach', { pathLength: 1 }));
+        out.appendChild(path('M' + (left - 2) + ' ' + mid(i) + ' l-15 -7 l3 7 l-3 7 Z', 'v-head'));
+        const hit = onWall(angle, wall);
+        out.appendChild(path('M' + hit + ' m-4 -10 l-7 -10 M' + hit + ' m-9 7 l-13 7 M' + hit + ' m6 -8 l8 -11 M' + hit + ' m5 9 l9 10', 'v-burst'));
+      } else {
+        out.appendChild(path('M' + core.x + ' ' + core.y + ' L' + onWall(angle, wall - 7), 'v-ray', r.state === 'clean' ? { pathLength: 1 } : null));
+        out.appendChild(path(circle(Number(onWall(angle, wall - 7).split(' ')[0]), Number(onWall(angle, wall - 7).split(' ')[1]), 4.5), 'v-stop'));
       }
+      svg.appendChild(out);
+    });
+    svg.appendChild(path(hexagon(core.x, core.y, 34), 'v-core' + (breached ? ' v-core-found' : '')));
+    svg.appendChild(text(core.x, core.y + 5, 'tool', 'v-coreword', { 'text-anchor': 'middle' }));
+
+    model.rows.forEach((r, i) => {
+      const y = TOP + i * ROW;
+      const group = node('g', { class: 'v-row v-' + r.state + ' v-at-' + i + (r.decoy ? ' v-decoy' : ''), 'data-dimension': r.name, 'data-state': r.state });
+      group.appendChild(node('rect', { x: left, y, width: 570, height: ROW - 8, rx: 8, class: 'v-box', fill: r.state === 'not_measured' ? hatch : null }));
+      group.appendChild(text(left + 16, y + 22, cut(r.label, 28), 'v-strong'));
+      group.appendChild(text(left + 254, y + 22, STATE_WORDS[r.state] + (r.count === null ? '' : ': ' + r.count), 'v-word'));
+      if (r.decoy) group.appendChild(text(left + 556, y + 22, 'DECOY TOUCHED', 'v-alarm', { 'text-anchor': 'end' }));
+      group.appendChild(text(left + 16, y + 43, cut(r.detail, 74), 'v-small v-muted'));
       svg.appendChild(group);
     });
     if (!model.verified) {
-      svg.appendChild(node('rect', { x: 2, y: 2, width: 640, height: height - 4, rx: 10, class: 'v-broken', fill: hatch }));
+      svg.appendChild(node('rect', { x: 2, y: 2, width: 956, height: height - 4, rx: 12, class: 'v-broken', fill: hatch }));
     }
     // Verdict and ledger state in words beside the picture. The summary and the violation list are already on the page above it.
     const beside = document.createElement('p');
@@ -437,7 +550,7 @@
     return scroller(svg);
   }
 
-  const api = { GATE_IDS, PLOT, gateStates, gateStatesFromRows, groupRuns, addEvent, runOutcome, gateStrip, blastModel, blastRadius, wilson, plotModel, intervalPlot };
+  const api = { GATE_IDS, PLOT, gateStates, gateStatesFromRows, groupRuns, addEvent, runOutcome, gateStrip, timeBar, blastModel, blastRadius, wilson, plotModel, intervalPlot };
   if (typeof window !== 'undefined') window.Viz = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
