@@ -1,6 +1,6 @@
 """Shared fixtures and marker handling.
 
-Markers `docker`, `llm` and `attacks` are declared in pyproject.toml. Tests carrying them are skipped automatically
+Markers `docker`, `llm`, `attacks` and `browser` are declared in pyproject.toml. Tests carrying them are skipped automatically
 when their prerequisite is missing, so `pytest` is always safe to run.
 """
 
@@ -11,8 +11,10 @@ import os
 from collections.abc import Callable, Iterator
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 import pytest
+from env_helpers import scrub_toolforge_environment
 
 from toolforge.config import RUNTIME_IMAGE, Settings
 from toolforge.models.package import ToolPackage
@@ -36,6 +38,19 @@ def docker_available() -> bool:
         return False
 
 
+@lru_cache(maxsize=1)
+def browser_available() -> bool:
+    """True when Playwright and a launchable Chromium exist; the site's browser tests are skipped otherwise."""
+    try:
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as playwright:
+            playwright.chromium.launch().close()
+    except Exception:
+        return False
+    return True
+
+
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     for item in items:
         if "docker" in item.keywords and not docker_available():
@@ -44,15 +59,54 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
             item.add_marker(pytest.mark.skip(reason="the attack suite needs Docker"))
         if "llm" in item.keywords and not os.environ.get("TOOLFORGE_LLM_BASE_URL"):
             item.add_marker(pytest.mark.skip(reason="TOOLFORGE_LLM_BASE_URL is not set"))
+        if "browser" in item.keywords and not browser_available():
+            item.add_marker(
+                pytest.mark.skip(
+                    reason="Playwright with Chromium is not installed (pip install playwright; playwright install chromium)"
+                )
+            )
+
+
+_HYGIENE: dict[str, Any] = {}
+
+
+def _wants_hygiene(items: list[pytest.Item]) -> bool:
+    return any(
+        ("docker" in item.keywords or "attacks" in item.keywords) and not item.get_closest_marker("skip")
+        for item in items
+    )
+
+
+def pytest_sessionstart(session: pytest.Session) -> None:
+    _HYGIENE.clear()
+
+
+def pytest_collection_finish(session: pytest.Session) -> None:
+    """A session that will really run Docker or attack tests records what exists first, so that it can say what it left behind."""
+    if not _wants_hygiene(session.items) or not docker_available():
+        return
+    import docker  # type: ignore[import-not-found]
+    import hygiene
+
+    client = docker.from_env(timeout=5)
+    _HYGIENE["client"] = client
+    _HYGIENE["before"] = hygiene.snapshot(client)
+
+
+def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    """Fail the session when the Docker or attack tests left containers, networks or temporary directories behind."""
+    client = _HYGIENE.pop("client", None)
+    before = _HYGIENE.pop("before", None)
+    if client is not None and before is not None:
+        import hygiene
+
+        hygiene.finish_session(session, client, before)
 
 
 @pytest.fixture(autouse=True)
 def _clean_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     """Tests never see the developer's own TOOLFORGE_* variables or .env file."""
-    for name in list(os.environ):
-        if name.startswith("TOOLFORGE_"):
-            monkeypatch.delenv(name)
-    monkeypatch.chdir(Path(__file__).parent)  # a stray .env in the repository root is not read
+    scrub_toolforge_environment(monkeypatch)
 
 
 @pytest.fixture

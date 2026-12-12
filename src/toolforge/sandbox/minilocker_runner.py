@@ -28,12 +28,13 @@ import threading
 import time
 import uuid
 from collections.abc import Callable, Iterable, Mapping
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from toolforge import textsafety
 from toolforge.config import RUNTIME_IMAGE, Settings
-from toolforge.errors import SandboxError, SandboxUnavailable
+from toolforge.errors import SandboxError, SandboxUnavailable, brief
 from toolforge.ledger import ToolforgeLedger
 from toolforge.sandbox import _ml_path
 from toolforge.sandbox.base import (
@@ -85,11 +86,18 @@ def broker_service_hosts(
     return {name: str(entry["host"]) for name, entry in configured_broker_services(settings, environ).items()}
 
 
-def _start_proxy(hosts: list[str], broker: Mapping[str, dict[str, Any]] | None = None) -> Any:
-    """Start MiniLocker's egress proxy for `hosts` and `broker`. The default factory of `EgressPool`."""
+def _start_proxy(
+    hosts: list[str], broker: Mapping[str, dict[str, Any]] | None = None, *, image: str = ""
+) -> Any:
+    """Start MiniLocker's egress proxy for `hosts` and `broker`. The default factory of `EgressPool`.
+
+    With `image` (`TOOLFORGE_EGRESS_PROXY_IMAGE`) the proxy runs MiniLocker's packaged module from that image instead of bind-mounting a
+    file from this process's filesystem, which is what a ToolForge that runs inside a container needs.
+    """
     module = _ml_path.load("minilocker.egress.manager")
     try:
-        manager = module.EgressManager(hosts, broker=dict(broker or {}))
+        extra: dict[str, Any] = {"image": image, "packaged": True} if image else {}
+        manager = module.EgressManager(hosts, broker=dict(broker or {}), **extra)
         return manager.start()
     except SandboxUnavailable:
         raise
@@ -295,7 +303,7 @@ class MiniLockerHandle(ContextHandle):
                 else f"exit {result.exit_code}: {textsafety.sanitize(result.stderr, max_chars=200)!r}"
             )
             raise SandboxError(
-                f"could not write {target} into the sandbox ({why})",
+                f"could not write {target} into the sandbox ({brief(why, 240)})",
                 hint="the workspace is a size-capped tmpfs; check the file size against workspace_mb",
             )
 
@@ -319,7 +327,7 @@ class MiniLockerHandle(ContextHandle):
         try:
             return bytes(self._snapshot.capture(self._box))
         except self._snapshot.SnapshotError as exc:
-            raise SandboxError(f"could not freeze the workspace: {exc}") from exc
+            raise SandboxError(f"could not freeze the workspace: {brief(exc)}") from exc
 
     def thaw(self, blob: bytes) -> None:
         self._check_usable()
@@ -328,7 +336,7 @@ class MiniLockerHandle(ContextHandle):
         try:
             self._snapshot.restore(self._box, bytes(blob))  # raises unless tar exited 0 within its timeout
         except self._snapshot.SnapshotError as exc:
-            raise SandboxError(f"could not restore the workspace: {exc}") from exc
+            raise SandboxError(f"could not restore the workspace: {brief(exc)}") from exc
         if getattr(self._box, "dead", False):
             raise SandboxError("the sandbox was killed while the workspace was restored")
 
@@ -411,7 +419,8 @@ class MiniLockerRunner:
         sandbox_factory: Callable[..., Any] | None = None,
     ) -> None:
         self._settings = settings
-        self.pool = pool or EgressPool()
+        image = settings.egress_proxy_image if settings is not None else ""
+        self.pool = pool or EgressPool(partial(_start_proxy, image=image) if image else None)
         self._sandbox_factory = sandbox_factory  # tests pass a stand-in; production uses minilocker's Sandbox
 
     def shutdown(self) -> bool:
@@ -522,6 +531,6 @@ class MiniLockerRunner:
                 e["payload"].get("reason") for e in handle._ledger.events if e["type"] == "canary.unavailable"
             ]
             raise SandboxUnavailable(  # `open` destroys the box and records why
-                f"decoy credentials were requested but could not be planted ({reasons[-1] if reasons else 'unknown reason'})",
+                f"decoy credentials were requested but could not be planted ({brief(reasons[-1] if reasons else 'unknown reason', 120)})",
                 hint="run `toolforge doctor`",
             )
