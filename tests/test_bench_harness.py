@@ -487,3 +487,19 @@ def test_the_dashboard_reads_the_summary_this_harness_writes(tmp_path: Path, ful
     assert (
         "function benchView(doc)" in script and "'attack_lab' in doc" in script
     )  # the page draws this file, not raw JSON
+
+
+def test_the_child_server_gets_the_settings_in_dot_env(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("TOOLFORGE_LLM_MODEL", raising=False)
+    monkeypatch.setenv("TOOLFORGE_LLM_BASE_URL", "http://from-the-shell")
+    (tmp_path / ".env").write_text(
+        "TOOLFORGE_LLM_MODEL=from-the-file\nTOOLFORGE_LLM_BASE_URL=http://from-the-file\nOTHER=x\n",
+        encoding="utf-8",
+    )
+
+    env = harness._inherited_environment()
+
+    assert env["TOOLFORGE_LLM_MODEL"] == "from-the-file"
+    assert env["TOOLFORGE_LLM_BASE_URL"] == "http://from-the-shell"
+    assert "OTHER" not in env

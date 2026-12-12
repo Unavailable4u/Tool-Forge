@@ -294,10 +294,19 @@ class RealLab(Lab):
 
 
 def _inherited_environment() -> dict[str, str]:
-    """The child server's environment: the harness's own, so it reads the same TOOLFORGE_* settings (Settings reads them there)."""
+    """The child server's environment: the harness's own, plus the TOOLFORGE_* lines of `.env`.
+
+    `Settings` reads `.env` from the working directory, and the child runs in the run's temporary home, so it would not find the
+    file: without this the server under test has no model configured. A variable that is already set wins, as it does in `Settings`.
+    """
     import os
 
-    return dict(os.environ)
+    from dotenv import dotenv_values
+
+    from_file = {
+        k: v for k, v in dotenv_values(".env").items() if k.startswith("TOOLFORGE_") and v is not None
+    }
+    return {**from_file, **os.environ}
 
 
 # --- One run --------------------------------------------------------------------------------------------------------------
