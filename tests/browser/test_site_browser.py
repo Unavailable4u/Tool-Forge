@@ -123,10 +123,10 @@ def test_the_theme_toggle_switches_and_remembers(new_page: Any) -> None:
 def test_the_system_dark_setting_is_followed_and_can_be_overridden(new_page: Any) -> None:
     page = new_page(scheme="dark")
     dark_bg = page.evaluate("getComputedStyle(document.body).backgroundColor")
-    assert dark_bg == "rgb(20, 22, 26)"
+    assert dark_bg == "rgb(15, 13, 12)"
     page.click("#theme-toggle")
     assert page.evaluate("document.documentElement.getAttribute('data-theme')") == "light"
-    assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(246, 243, 238)"
+    assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(245, 240, 230)"
 
 
 def test_the_menu_collapses_on_a_phone_and_works_from_the_keyboard(new_page: Any) -> None:

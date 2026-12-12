@@ -201,7 +201,8 @@ A description, a gate hint or a report line is text from a stranger. The server 
 (the same function the MCP server uses), and the page writes it with `textContent` only. `tests/test_dashboard_static.py` fails if the script ever
 gains an HTML sink (`innerHTML`, `insertAdjacentHTML`, `document.write`, `eval` and the rest). The one place server HTML is shown, MiniLocker's own
 rendering of the Blast Radius report, goes into a frame with an empty `sandbox` attribute and is served with a policy that allows no script. The page's
-content-security policy allows scripts from itself only and has no inline script. A description the injection scanner suspects carries a `flagged` badge.
+content-security policy allows scripts from itself only and has no inline script. It allows fonts from itself only (`font-src 'self'`): the
+page is set in Archivo and IBM Plex Mono, four files in `static/` that `tests/test_dashboard_static.py` checks are the only thing the stylesheet can load. A description the injection scanner suspects carries a `flagged` badge.
 
 ## Limits
 

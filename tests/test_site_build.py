@@ -128,13 +128,20 @@ def test_the_build_writes_the_expected_files_and_leaves_no_placeholder(tmp_path:
         "data/results.json",
         "data/tour.json",
         "data/tour_captions.json",
+        "fonts/LICENSE-archivo.txt",
+        "fonts/LICENSE-plex-mono.txt",
+        "fonts/LICENSE-source-serif.txt",
+        "fonts/archivo.woff2",
+        "fonts/plex-mono-400.woff2",
+        "fonts/plex-mono-600.woff2",
+        "fonts/source-serif.woff2",
         "index.html",
         "styles.css",
         "tour.css",
         "tour.js",
     ]
     for path in dist.rglob("*"):
-        if path.is_file():
+        if path.is_file() and path.suffix != ".woff2":  # the typefaces are binary
             assert "{{" not in path.read_text(encoding="utf-8"), path
 
 
@@ -144,7 +151,8 @@ def test_two_builds_are_byte_identical(tmp_path: Path) -> None:
     assert files
     for name in files:
         assert (a / name).read_bytes() == (b / name).read_bytes(), name
-        assert b"\r" not in (a / name).read_bytes(), f"{name} has CRLF line endings"
+        if not name.endswith(".woff2"):  # a binary font may hold any byte
+            assert b"\r" not in (a / name).read_bytes(), f"{name} has CRLF line endings"
 
 
 def test_the_site_is_small(tmp_path: Path) -> None:

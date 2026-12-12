@@ -65,6 +65,11 @@ STATIC_FILES = {
     "app.js": "text/javascript; charset=utf-8",
     "viz.js": "text/javascript; charset=utf-8",
     "style.css": "text/css; charset=utf-8",
+    # The page's typefaces (Archivo, IBM Plex Mono; SIL OFL, see NOTICE.md), served from here so `font-src 'self'` is enough.
+    "archivo.woff2": "font/woff2",
+    "plex-mono-400.woff2": "font/woff2",
+    "plex-mono-500.woff2": "font/woff2",
+    "plex-mono-600.woff2": "font/woff2",
 }
 MAX_REASON = 500
 SSE_KEEPALIVE_S = 15.0
@@ -73,8 +78,8 @@ SESSION_ID_CHARS = 40
 # The page loads scripts and styles from itself only and talks to itself only. Inline style is allowed because the Blast Radius page
 # (drawn by MiniLocker, shown in a sandboxed frame) styles itself inline; inline script is not allowed anywhere.
 PAGE_CSP = (
-    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
-    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; "
+    "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
 API_CSP = "default-src 'none'; sandbox; frame-ancestors 'none'"
 HEADERS = {

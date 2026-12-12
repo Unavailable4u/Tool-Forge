@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#f2f0eb">
+<meta name="theme-color" content="#f5f0e6">
 <title>ToolForge · Dashboard</title>
 <link rel="stylesheet" href="/static/style.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Crect width='32' height='32' rx='7' fill='%230a0a0c'/%3E%3Cpath d='M11 11h10v10H11z' stroke='%23f2f1ed' stroke-width='2'/%3E%3Cpath d='M16 8l8 8-8 8-8-8z' stroke='%23f2f1ed' stroke-width='1.8'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23ff2052'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%2316120e'/%3E%3Cg fill='%23f5f0e6'%3E%3Crect x='6' y='9' width='20' height='5'/%3E%3Cpath d='M12 14h8l-2 4h-4z'/%3E%3Crect x='14' y='18' width='4' height='4'/%3E%3Crect x='9' y='22' width='14' height='3'/%3E%3C/g%3E%3Crect x='6' y='9' width='20' height='2' fill='%23c0102c'/%3E%3C/svg%3E">
 </head>
 <body>
 <div id="root">
@@ -15,13 +15,17 @@
     <div class="header-inner">
       <div class="header-left">
         <h1 class="logo">
-          <svg width="24" height="24" viewBox="0 0 32 32" fill="none">
-            <rect width="32" height="32" rx="7" fill="var(--accent)"/>
-            <path d="M11 11h10v10H11z" stroke="var(--on-accent)" stroke-width="2"/>
-            <path d="M16 8l8 8-8 8-8-8z" stroke="var(--on-accent)" stroke-width="1.8"/>
-            <circle cx="16" cy="16" r="2.6" fill="var(--on-accent)"/>
+          <svg width="34" height="34" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect width="32" height="32" rx="2" fill="var(--ink)"/>
+            <g fill="var(--paper)">
+              <rect x="6" y="9" width="20" height="5"/>
+              <path d="M12 14h8l-2 4h-4z"/>
+              <rect x="14" y="18" width="4" height="4"/>
+              <rect x="9" y="22" width="14" height="3"/>
+            </g>
+            <rect x="6" y="9" width="20" height="2" fill="var(--accent)"/>
           </svg>
-          <span>ToolForge</span>
+          <span>Tool<i>Forge</i><small>operator dashboard</small></span>
         </h1>
         <nav id="nav" class="nav" aria-label="Sections">
           <a href="#/tools" data-route="tools" class="nav-link">Registry</a>

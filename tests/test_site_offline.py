@@ -70,11 +70,16 @@ def test_the_page_never_pulls_in_another_origin(dist: Path) -> None:
         assert banned not in html, banned
 
 
-def test_the_stylesheet_loads_nothing(dist: Path) -> None:
+def test_the_stylesheet_loads_nothing_but_the_sites_own_font_files(dist: Path) -> None:
     css = (dist / "styles.css").read_text(encoding="utf-8")
     assert "@import" not in css
-    assert "@font-face" not in css, "no web fonts: the page uses the system's"
-    assert "url(" not in css, "a stylesheet that loads nothing has no url()"
+    assert "data:" not in css
+    urls = re.findall(r"url\(([^)]*)\)", css)
+    assert urls, "the typefaces are declared"
+    for url in urls:
+        # a font is a file in fonts/ next to the page; nothing else may be loaded, and nothing from another origin
+        assert re.fullmatch(r'"fonts/[\w-]+\.woff2"', url), url
+        assert (dist / url.strip('"')).is_file(), f"{url} is declared but not shipped"
 
 
 def test_the_script_makes_no_request_and_sets_no_cookie(dist: Path) -> None:

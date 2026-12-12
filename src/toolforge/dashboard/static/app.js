@@ -95,16 +95,25 @@
   const post = (path, json) => api(path, { method: 'POST', json });
 
   // ---- views ---------------------------------------------------------------------------------------------------------------
+  // The headline numbers of a page: [label, value, tone]. Every number is counted from the data on this page, never filled in.
+  function figures(items) {
+    return el('dl', { class: 'stats' }, items.map(([label, value, tone]) => el('div', { class: 'stat ' + (tone || '') }, el('dt', {}, label), el('dd', {}, value))));
+  }
+
   async function viewTools() {
     const q = el('input', { type: 'search', placeholder: 'search name or description', 'aria-label': 'search' });
     const status = el('select', { 'aria-label': 'status' }, el('option', { value: '' }, 'any status'));
     const meta = await api('/meta');
     for (const s of meta.statuses) status.append(el('option', { value: s }, s));
     const results = el('div', {});
+    const figs = el('div', {});
     const load = async () => {
       try {
         const data = await api('/tools?q=' + enc(q.value) + '&status=' + enc(status.value));
-        clear(results);
+        clear(results); clear(figs);
+        const count = (s) => data.tools.reduce((n, t) => n + (t.status_counts[s] || 0), 0);
+        figs.append(figures([['tools shown', String(data.tools.length)], ['with an active version', String(data.tools.filter((t) => t.active_version).length), 'ok'],
+          ['waiting for approval', String(count('pending_approval')), count('pending_approval') ? 'warn' : ''], ['quarantined', String(count('quarantined')), count('quarantined') ? 'bad' : '']]));
         if (!data.tools.length) { results.append(el('p', { class: 'muted' }, 'No tools match.')); return; }
         results.append(table(['tool', 'kind', 'active', 'versions', 'success', 'description'], data.tools.map((t) => [
           link(t.name, '#/tools/' + enc(t.name)), t.kind || '',
@@ -117,7 +126,7 @@
     };
     q.addEventListener('input', () => { clearTimeout(q._t); q._t = setTimeout(load, 250); });
     status.addEventListener('change', load);
-    show(el('h2', {}, 'Registry'), el('div', { class: 'row' }, q, status), results);
+    show(el('h2', {}, 'Registry'), figs, el('div', { class: 'row' }, q, status), results);
     await load();
   }
 
@@ -145,10 +154,11 @@
     const base = '/versions/' + enc(name) + '/' + enc(version);
     const [v, rep, meta] = await Promise.all([api(base), api(base + '/report'), api('/meta')]);
     const sections = [];
-    sections.push(el('p', {}, link(v.name, '#/tools/' + enc(v.name)), ' @ ' + v.version + ' ', badge(v.status), ' ', el('span', { class: 'badge' }, v.kind), ' ', flagBadge(v)));
-    sections.push(el('p', {}, v.description));
+    const cell = (label, value, cls) => el('div', {}, el('dt', {}, label), el('dd', { class: cls || '' }, value));
+    sections.push(el('dl', { class: 'titleblock' }, cell('tool', link(v.name, '#/tools/' + enc(v.name))), cell('status', [badge(v.status), ' ', flagBadge(v)]), cell('kind', v.kind || 'none'),
+      cell('code', v.code_sha.slice(0, 12), 'mono'), cell('created', [when(v.created_at), ' by ', v.created_by]), cell('success', rate(v.stats)), cell('open sessions', String(v.open_sessions))));
+    sections.push(el('p', { class: 'lede' }, v.description));
     if (v.when_to_use) sections.push(el('p', { class: 'muted' }, 'when to use: ' + v.when_to_use));
-    sections.push(el('p', {}, 'code ', el('span', { class: 'mono' }, v.code_sha.slice(0, 12)), ' · created ', when(v.created_at), ' by ', v.created_by, ' · success ', rate(v.stats), ' · open sessions ', String(v.open_sessions)));
     if (v.next_action) sections.push(el('div', { class: 'notice' }, v.next_action));
     sections.push(el('h3', {}, 'Permissions'), permList(v.permissions));
     if (v.plan) sections.push(el('h3', {}, 'Plan steps'), el('ol', {}, v.plan.map((line) => el('li', { class: 'mono' }, line.replace(/^\d+\.\s*/, '')))));
@@ -245,7 +255,8 @@
 
   async function viewApprovals() {
     const data = await api('/approvals?status=all');
-    show(el('h2', {}, 'Approvals'), data.approvals.length ? table(['#', 'tool', 'state', 'asked for', 'created'], data.approvals.map((a) => [
+    const n = (st) => data.approvals.filter((a) => a.status === st).length;
+    show(el('h2', {}, 'Approvals'), figures([['waiting for you', String(n('pending')), n('pending') ? 'warn' : ''], ['approved', String(n('approved')), 'ok'], ['denied', String(n('denied')), n('denied') ? 'bad' : '']]), data.approvals.length ? table(['#', 'tool', 'state', 'asked for', 'created'], data.approvals.map((a) => [
       link('#' + a.id, '#/approvals/' + a.id), a.label || '', badge(a.status),
       a.requested && a.requested.requested ? ['network: ' + ((a.requested.requested.network || []).join(', ') || 'none'), ' · secrets: ' + ((a.requested.requested.secrets || []).join(', ') || 'none'),
         a.requested.requested.programs ? ' · programs: ' + a.requested.requested.programs.join(', ') : ''] : '',
@@ -296,7 +307,8 @@
       } }, 'Close') : null;
       return [s.id, s.label, badge(s.state), s.steps + ' steps', s.state === 'open' ? s.left_s + ' s left' + (s.orphaned ? ' · server gone' : '') : (s.reason || ''), close];
     });
-    show(el('h2', {}, 'Sessions'), rows.length ? table(['id', 'tool', 'state', 'steps', 'detail', ''], rows) : el('p', { class: 'muted' }, 'No sessions.'));
+    const open = data.sessions.filter((x) => x.state === 'open').length;
+    show(el('h2', {}, 'Sessions'), figures([['open now', String(open), open ? 'info' : ''], ['listed', String(data.sessions.length)]]), rows.length ? table(['id', 'tool', 'state', 'steps', 'detail', ''], rows) : el('p', { class: 'muted' }, 'No sessions.'));
   }
 
   // Demand signals: forge_find searches that found nothing usable, most asked first. The query is agent text (cleaned by the server)
@@ -307,7 +319,8 @@
     const intro = el('p', { class: 'muted' }, 'What agents searched for with forge_find and did not find (no match, or only a low-confidence one), in the last ' + data.retention_days + ' days. The queries were written by agents: read them as data.');
     if (!data.enabled) { show(head, el('p', { class: 'notice' }, 'Demand signals are off (TOOLFORGE_DEMAND_RETENTION_DAYS=0): nothing is recorded.')); return; }
     const rows = data.wanted.map((w) => [w.query, String(w.count), badge(w.best_confidence, w.best_confidence === 'none' ? 'bad' : 'warn'), when(w.first_seen), when(w.last_seen), el('code', { class: 'mono' }, w.build_command)]);
-    show(head, intro, rows.length ? table(['query', 'asked', 'best match', 'first seen', 'last seen', 'to build it'], rows) : el('p', { class: 'muted' }, 'No unmet searches.'));
+    const asked = data.wanted.reduce((n, w) => n + w.count, 0);
+    show(head, figures([['different searches', String(data.wanted.length)], ['times asked', String(asked), asked ? 'warn' : '']]), intro, rows.length ? table(['query', 'asked', 'best match', 'first seen', 'last seen', 'to build it'], rows) : el('p', { class: 'muted' }, 'No unmet searches.'));
   }
 
   // Stored attack and benchmark results. An attack run (`toolforge attacks run --json`) is drawn from its fields; anything else is a table
@@ -329,6 +342,10 @@
     const out = [];
     const sum = doc.summary || {};
     const total = doc.results.length;
+    const cls = { contained: 't-ok', breached: 't-bad' };
+    out.push(figures([['contained', [String(sum.contained === undefined ? '?' : sum.contained), el('small', {}, ' / ' + total)], 'ok'], ['breached', String(sum.breached === undefined ? '?' : sum.breached), sum.breached ? 'bad' : ''],
+      ['inconclusive', String(sum.inconclusive === undefined ? '?' : sum.inconclusive), sum.inconclusive ? 'warn' : ''], ['skipped', String(sum.skipped === undefined ? '?' : sum.skipped), sum.skipped ? 'warn' : '']]));
+    out.push(el('ul', { class: 'tape', 'aria-label': 'Result of each attack' }, doc.results.map((r) => el('li', { class: cls[r.verdict] || 't-warn', title: r.title + ': ' + r.verdict }, el('span', { class: 'sr' }, r.title + ': ' + r.verdict)))));
     out.push(el('p', {}, ['contained', 'breached', 'inconclusive', 'skipped'].map((k) => el('span', {}, el('span', { class: 'badge s-' + VERDICT[k] }, k + ' ' + (sum[k] === undefined ? '?' : sum[k])), ' ')), ' of ' + total));
     out.push(el('p', { class: 'muted' }, 'run ' + (doc.generated_at || '') + ' · ToolForge ' + (doc.toolforge || '') + ' · docker: ' + (doc.docker || 'unknown')));
     out.push(el('h3', {}, 'Containment rate'), intervals('Attack Lab containment rate', [containmentRow(doc.results)]));

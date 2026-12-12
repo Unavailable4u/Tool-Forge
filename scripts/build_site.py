@@ -1072,6 +1072,12 @@ def build(
         shutil.copyfile(src / name, dist / name)
     (dist / "assets").mkdir(exist_ok=True)
     shutil.copyfile(src / "assets" / "favicon.svg", dist / "assets" / "favicon.svg")
+    (dist / "fonts").mkdir(exist_ok=True)
+    for font in sorted(
+        (src / "fonts").iterdir()
+    ):  # self-hosted typefaces and their licences: the page loads nothing from another origin
+        if font.suffix in {".woff2", ".txt"}:
+            shutil.copyfile(font, dist / "fonts" / font.name)
     (dist / "data").mkdir(exist_ok=True)
     documents = {
         "results.json": results,

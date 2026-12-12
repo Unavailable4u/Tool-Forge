@@ -54,6 +54,19 @@ Edit the files in `site/src/partials/`; they are plain HTML. The rules the tests
   refuses any other. `planned` is for what does not exist.
 * Each quick start command in `site/site.json` must appear in the document it names (`README.md` or `docs/clients.md`); a test checks it.
 
+## Look and typefaces
+
+The site and the dashboard share one look, "the foundry catalogue": paper, ink and crimson, ruled tables like a parts catalogue, a stamped tag
+for a status, and dark "room" bands for code and the tour. The colours are the tokens at the top of `site/src/styles.css`; the dark band
+(`.room`) re-themes everything inside it, so a new section only needs that class.
+
+* Type is Archivo (headings and labels), Source Serif 4 (reading text) and IBM Plex Mono (commands and numbers). All three are SIL OFL 1.1.
+  The files and their licences are in `site/src/fonts/`; the build copies them to `fonts/` next to the page, so the page still loads
+  nothing from another origin and `default-src 'self'` is enough.
+* `styles.css` may declare a font only as `url("fonts/<name>.woff2")`, and every declared file must ship: `tests/test_site_offline.py`
+  checks it. Any other `url(`, a `data:` address or an `@import` fails the build.
+* Budgets: the whole site stays under 400 KB and `styles.css` under 40 KB. Drop a weight before you raise either number.
+
 ## Evidence: refreshing the numbers
 
 The committed `site/data/results.json` and `site/data/evidence.json` are written by `scripts/publish_evidence.py` from a validated evidence

@@ -24,7 +24,7 @@
   display: inline-block;
   padding: 0.35rem 0.8rem;
   border: 2px solid var(--fg);
-  border-radius: 8px;
+  border-radius: 2px;
   font-family: var(--mono);
   font-size: 0.9rem;
   font-weight: 700;
@@ -46,7 +46,7 @@
   padding: 0.8rem 1rem;
   background: var(--warn-bg);
   color: var(--warn);
-  border-radius: 10px;
+  border-left: 5px solid var(--warn);
 }
 
 .tour-bar {
@@ -69,7 +69,7 @@
 .tour-modes {
   display: inline-flex;
   border: 2px solid var(--fg);
-  border-radius: 10px;
+  border-radius: 2px;
   overflow: hidden;
 }
 
@@ -107,13 +107,13 @@
 }
 
 .tour-progress button {
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 2px solid var(--line);
-  border-radius: 50%;
+  width: 2.6rem;
+  height: 2.6rem;
+  border: 1.5px solid var(--muted);
+  border-radius: 2px;
   background: var(--surface);
   color: var(--fg);
-  font: 700 0.95rem var(--sans);
+  font: 600 0.95rem var(--mono);
   cursor: pointer;
 }
 
@@ -181,7 +181,7 @@
   padding: 0.2rem 1rem;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-left: 5px solid var(--accent);
 }
 
 /* The stage */
@@ -196,8 +196,9 @@
 
 .tour-stage rect {
   fill: var(--surface);
-  stroke: var(--line);
+  stroke: var(--muted);
   stroke-width: 2;
+  rx: 2px;
   transition: fill 0.3s, stroke 0.3s;
 }
 
@@ -211,7 +212,8 @@
 
 .tour-stage text {
   fill: var(--fg);
-  font: 700 16px var(--sans);
+  font: 800 17px var(--sans);
+  font-stretch: 78%;
   text-anchor: middle;
 }
 
@@ -306,16 +308,17 @@
 
 .tour-ledger-title {
   margin: 0 0 0.4rem;
-  font-weight: 700;
+  font: 600 0.85rem var(--mono);
 }
 
 .tour-lines {
   max-height: 18rem;
   overflow: auto;
   padding: 0.8rem 1rem;
-  background: var(--fg);
-  color: var(--bg);
-  border-radius: 12px;
+  background: var(--band);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--accent);
   font-family: var(--mono);
   font-size: 0.82rem;
   line-height: 1.55;
