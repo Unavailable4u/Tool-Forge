@@ -7,6 +7,17 @@ All notable changes are listed here, newest first. The version is in `pyproject.
 
 The first release that can commit measurements. Nothing is committed yet: a figure is accepted only with the run that produced it.
 
+### Challenger cases can carry input files
+
+Added after the notes below were written; the version number did not change.
+
+* A tool that declares `permissions.inputs` can now be challenged: each G5 case may carry up to five small text files under `inputs/`, checked by
+  the same path and size rules as example files and never run. Before, a case could not supply a file, so a tool that reads one got too few usable
+  cases or failed on a missing file. A case that repeats a manifest example's input without files of its own gets that example's files.
+* A failing G5 case now records its files and the full expected and returned values in the stored gate detail, and the report shows the files.
+* The demo prints `canary.seeded` (decoys planted at start-up) as setup, and flags only a decoy being read.
+* The demo's time in the README now says several minutes (about seven in one WSL2 run).
+
 ### Named operators and a read-only role
 
 Added after the notes below were written; the version number did not change.

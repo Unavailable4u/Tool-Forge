@@ -105,7 +105,7 @@ active tools in one call.
 ## See it work
 
 ```
-python demo/run_demo.py --replay demo/transcripts/                                  # four acts, about two minutes
+python demo/run_demo.py --replay demo/transcripts/                                  # four acts; allow several minutes (about seven in one WSL2 run)
 python demo/run_demo.py --replay demo/transcripts/ --record demo/recordings/main/    # and write a sanitised recording
 ```
 

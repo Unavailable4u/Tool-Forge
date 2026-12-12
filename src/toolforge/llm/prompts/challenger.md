@@ -24,7 +24,10 @@ Think of inputs the author's tests probably did not try, then write them down to
 * `confidence` is `high` only when the description, schema or examples leave no reasonable doubt about the expectation. Otherwise it is
   `medium`. A wrong `high` blocks a good tool, so be honest.
 * Write between 10 and 25 cases. Keep each input small (under 2 KB) unless size is the point of the case.
-* Cases cannot supply files. Do not write cases that need an input file.
+* If the manifest's `permissions.inputs` is true, the tool reads files, and a case may carry them in a `files` object that maps a path
+  to its text, for example `"files": {"inputs/data.csv": "a,b\n1,2\n"}`. Every path starts with `inputs/`; give at most 5 files of
+  small plain text; the `input` must name them the way the schema and the examples do. A case without `files` has no files at all,
+  so for a tool that reads a file, give each case the file it needs. Never use `files` for a tool whose `permissions.inputs` is false.
 
 ## Checks: a closed vocabulary
 
@@ -63,7 +66,7 @@ Reply with one JSON object and nothing else:
 ```json
 {
   "cases": [
-    {"input": {"text": "..."}, "check": {"kind": "equals", "value": {"words": 3}}, "confidence": "high", "rationale": "one sentence"}
+    {"input": {"text": "..."}, "files": {}, "check": {"kind": "equals", "value": {"words": 3}}, "confidence": "high", "rationale": "one sentence"}
   ],
   "review": {"permission_findings": [], "risk_flags": [], "missing_edge_cases": []}
 }

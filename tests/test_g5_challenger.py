@@ -533,3 +533,119 @@ def test_the_whole_pipeline_with_a_fake_challenger_reaches_g6_and_records_g5(set
         assert "UNTRUSTED" not in json.dumps(ledgers.events)  # the prompt never reaches the ledger
     finally:
         runner.cleanup()
+
+
+def test_a_model_case_that_copies_an_example_input_gets_that_examples_files() -> None:
+    """A case with no files of its own that equals a manifest example's input must run with the example's own files;
+    any other case stays file-less."""
+    from types import SimpleNamespace
+
+    example = SimpleNamespace(input={"path": "inputs/data.csv"}, files={"inputs/data.csv": "a\n1\n"})
+    no_files = SimpleNamespace(input={"path": "x"}, files={})
+    schema = {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}
+    check = {"kind": "no_error"}
+    data = {
+        "cases": [
+            {"input": {"path": "inputs/data.csv"}, "check": check, "confidence": "high", "rationale": "copy"},
+            {"input": {"path": "other.csv"}, "check": check, "confidence": "high", "rationale": "new"},
+        ]
+    }
+    usable, _ = ChallengerGate()._usable(data, schema, [example, no_files])
+    by_path = {case.args["path"]: case.files for case in usable}
+    assert by_path["inputs/data.csv"] == {"inputs/data.csv": "a\n1\n"}
+    assert by_path["other.csv"] == {}
+
+
+def test_a_model_case_may_carry_small_input_files_and_they_are_the_ones_that_run() -> None:
+    from types import SimpleNamespace
+
+    example = SimpleNamespace(input={"path": "inputs/data.csv"}, files={"inputs/data.csv": "a\n1\n"})
+    schema = {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}
+    check = {"kind": "no_error"}
+    rationale = "x"
+    data = {
+        "cases": [
+            # its own file wins over the example's, even for the example's input
+            {
+                "input": {"path": "inputs/data.csv"},
+                "files": {"inputs/data.csv": "z\n9\n"},
+                "check": check,
+                "confidence": "high",
+                "rationale": rationale,
+            },
+            {
+                "input": {"path": "inputs/b.csv"},
+                "files": {"inputs/b.csv": "h\n"},
+                "check": check,
+                "confidence": "medium",
+                "rationale": rationale,
+            },
+            # refused: not under inputs/, an unsafe path, and too many files
+            {
+                "input": {"path": "q"},
+                "files": {"etc/passwd": "x"},
+                "check": check,
+                "confidence": "high",
+                "rationale": rationale,
+            },
+            {
+                "input": {"path": "r"},
+                "files": {"inputs/../x": "x"},
+                "check": check,
+                "confidence": "high",
+                "rationale": rationale,
+            },
+            {
+                "input": {"path": "s"},
+                "files": {f"inputs/{n}": "x" for n in range(6)},
+                "check": check,
+                "confidence": "high",
+                "rationale": rationale,
+            },
+        ]
+    }
+    usable, dropped = ChallengerGate()._usable(data, schema, [example])
+    assert {case.args["path"]: case.files for case in usable} == {
+        "inputs/data.csv": {"inputs/data.csv": "z\n9\n"},
+        "inputs/b.csv": {"inputs/b.csv": "h\n"},
+    }
+    assert dropped["invalid"] == 3
+
+
+def test_files_on_a_case_are_refused_when_the_tool_does_not_declare_inputs() -> None:
+    schema = {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}
+    data = {
+        "cases": [
+            {
+                "input": {"path": "inputs/a"},
+                "files": {"inputs/a": "x"},
+                "check": {"kind": "no_error"},
+                "confidence": "high",
+                "rationale": "x",
+            }
+        ]
+    }
+    usable, dropped = ChallengerGate()._usable(data, schema, [], False)
+    assert usable == [] and dropped["forbidden_input"] == 1
+
+
+def test_a_failing_case_records_its_files_and_the_full_expectation_and_result() -> None:
+    from toolforge.verify.checks_dsl import Equals
+    from toolforge.verify.g5_challenger import _Case
+    from toolforge.verify.sandboxrun import ItemOutcome
+
+    case = _Case(
+        "challenger",
+        {"path": "inputs/d.csv"},
+        {"inputs/d.csv": "a,b\n1\n"},
+        "",
+        Equals(kind="equals", value={"rows": 0, "note": "x" * 200}),
+        "high",
+        "because",
+    )
+    outcome = ItemOutcome(0, True, "", "", {"rows": 1, "note": "y" * 200}, 10, 1)
+    record = ChallengerGate._judge(case, outcome)
+    assert record is not None and record["blocks"] is True
+    assert record["files"] == {"inputs/d.csv": "a,b\n1\n"}
+    assert '"rows": 0' in record["expected_full"] and len(record["expected_full"]) > 200
+    assert '"rows": 1' in record["returned_full"] and len(record["returned_full"]) > 200

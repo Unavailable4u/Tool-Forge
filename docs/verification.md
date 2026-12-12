@@ -193,6 +193,8 @@ one-sentence rationale, plus a short review. A `check` is one of eight shapes th
 `json_path_equals`, `type_is`, `keys_present`, `numeric_close`, `length_between`, `no_error`, `tool_error`); a reply that names anything
 else, including code, loses that case. An `input` the tool's own `input_schema` forbids loses it too. Nothing a model returns is ever run.
 
+When the manifest declares `permissions.inputs`, a case may also carry a `files` object: at most 5 small text files under `inputs/`, checked by the same path and size rules as example files. They are data for the tool to read and are never run. A case without files that repeats a manifest example's input gets that example's files.
+
 **The run.** The surviving cases, plus the host's own boundary inputs (always, so a model that returns nothing cannot make the gate
 empty), run through the same in-sandbox batch mode as G4, with the network closed.
 
