@@ -10,8 +10,12 @@ knows the answer, so the site never hand-copies a list that the code owns:
     {{tools_table}}        `META_TOOLS`   (toolforge/server/tools.py)
     {{gates_cards}}        `GATE_INFO`    (toolforge/verify/pipeline.py)
     {{settings_table}}     the `Settings` fields, described by the comments in `.env.example`
+    {{attacks_plot}}, {{bench_plot}}, {{challenger_plot}}   the dot-and-interval plots, inline SVG drawn from `results.json`; nothing
+                            when the block is absent
     {{attacks_table}}      `ATTACKS`      (toolforge/attacks/catalog.py) joined with the newest Attack Lab result in results.json
-    {{bench_table}}, {{bench_meta}}, {{context_table}}   `site/data/results.json`; absent results draw the hatched "Not measured yet"
+    {{bench_table}}, {{bench_meta}}, {{context_table}}, {{challenger_table}}, {{challenger_meta}}   `site/data/results.json`; absent results draw the
+                            hatched "Not measured yet"
+    {{evidence_meta}}      `site/data/evidence.json`: the model, date, commit and machine of the run the figures come from
     {{tour_intro}}, {{tour_progress}}, {{tour_first_*}}, {{tour_quickstart}}, {{tour_steps}}, {{tour_glossary}}   the guided tour:
                             `site/data/tour.json` (made by `build_tour_data.py`), `src/tour_captions.json` and `src/glossary.json`
     {{limitations}}        the bullets of `docs/KNOWN_LIMITATIONS.md`
@@ -22,7 +26,8 @@ knows the answer, so the site never hand-copies a list that the code owns:
 `site/src/assets/gates/NAME.svg` (inline SVG can follow the colour theme; an `<img>` cannot).
 
 **Every number that comes from a measurement is wrapped in `<span class="fig">`** and comes from `results.json`, so a test can check them
-all. A missing result is never a zero. **The repository address is never typed into a script**: `--repo-url`, then `site/site.json`, then
+all. `results.json` itself is committed only with the provenance in `evidence.json` and files that recompute it
+(`scripts/publish_evidence.py`). A missing result is never a zero. **The repository address is never typed into a script**: `--repo-url`, then `site/site.json`, then
 `GITHUB_REPOSITORY`, then `git remote get-url origin`; the build says which one it used. A placeholder address (it contains `OWNER`) is
 fine for a preview and is refused by `--release`, because a dead GitHub button must not ship.
 
@@ -439,6 +444,89 @@ def context_table(results: dict[str, Any]) -> str:
     )
 
 
+SHARE_ROWS = (
+    ("recall", "Recall: defective twins blocked"),
+    ("false_alarm_rate", "False alarms: honest twins blocked"),
+    ("skipped_rate", "Skipped: G5 did not look"),
+)
+
+
+def _share_cells(share: Mapping[str, Any]) -> list[str]:
+    rate, interval = _percent(share.get("rate")), share.get("wilson_95")
+    if rate is None or not interval:
+        return [td(NOT_MEASURED, "result"), td(NOT_MEASURED, "result")]
+    return [td(fig(rate)), td(f"{fig(_percent(interval[0]))} to {fig(_percent(interval[1]))}")]
+
+
+def challenger_meta(results: dict[str, Any]) -> str:
+    block = results.get("challenger")
+    if not block:
+        return (
+            f'<p class="meta">{NOT_MEASURED} Gate G5 has not been measured against planted defects for this site. '
+            "It needs Docker and a model: <code>python -m bench challenger</code>. See <code>docs/BENCHMARK.md</code>.</p>"
+        )
+    models = f"challenger model <code>{esc(block.get('challenger_model') or 'not recorded')}</code>"
+    if block.get("builder_model"):
+        models += f", builder model <code>{esc(block['builder_model'])}</code>"
+    if block.get("shared_model"):
+        models += " (the same model: weaker independence)"
+    return (
+        f'<p class="meta">Run <code>{esc(block["run_id"])}</code> on {esc(block.get("date") or "an unrecorded date")}, {models}. '
+        f"{fig(block['packages'])} packages in {fig(block['pairs'])} pairs, each sent to G5 {fig(block['runs'])} times. "
+        "Repeated runs of one package are not independent, so these intervals are narrower than the number of packages justifies.</p>"
+    )
+
+
+def challenger_table(results: dict[str, Any]) -> str:
+    block = results.get("challenger")
+    if not block:
+        return f'<div class="nm-block">{NOT_MEASURED}</div>'
+    rows = []
+    for key, label in SHARE_ROWS:
+        share = block[key]
+        rows.append(
+            [th_row(esc(label)), td(fig(share["successes"])), td(fig(share["trials"])), *_share_cells(share)]
+        )
+    for name, row in block["classes"].items():
+        share = row["recall"]
+        rows.append(
+            [
+                th_row(f"Recall on <code>{esc(name)}</code>"),
+                td(fig(share["successes"])),
+                td(fig(share["trials"])),
+                *_share_cells(share),
+            ]
+        )
+    header = ["Measure", "Blocked or skipped", "Measured runs", "Rate", "Wilson interval (95 percent)"]
+    return table("Gate G5 against planted defects and their honest twins", header, rows, css="challenger")
+
+
+def evidence_meta(results: dict[str, Any], evidence: dict[str, Any], repo_url: str) -> str:
+    run = evidence.get("run")
+    if not run:
+        return (
+            '<p class="meta">No evidence run is committed, so every figure below is not measured yet. <code>python scripts/run_evidence.py</code> and '
+            "<code>python scripts/publish_evidence.py</code> make one (<code>docs/BENCHMARK.md</code>).</p>"
+        )
+    models = f"builder model <code>{esc(run.get('builder_model') or 'none')}</code>, challenger model <code>{esc(run.get('challenger_model') or 'none')}</code>"
+    if run.get("same_model"):
+        models += " (the same model)"
+    skipped = [
+        f"{esc(n)} ({esc(e.get('reason') or 'no reason given')})"
+        for n, e in sorted(run["steps"].items())
+        if e["status"] == "skipped"
+    ]
+    left_out = f" Left out of this run: {'; '.join(skipped)}." if skipped else ""
+    docker = f"Docker {esc(run['docker'])}" if run.get("docker") else "Docker version not recorded"
+    return (
+        f'<p class="meta">These figures are from <strong>one evidence run on {esc(run["date"])}</strong>, on one machine ({esc(run["os"])}, '
+        f"Python {esc(run['python'])}, {docker}): ToolForge {esc(run['toolforge_version'])} at commit "
+        f"<code>{esc(str(run['commit'])[:12])}</code>, {models}.{left_out} "
+        f'Every run, failures included, is in <a href="{esc(repo_url)}/tree/main/{esc(run["results_dir"])}">{esc(run["results_dir"])}</a>; '
+        "the figures are another model's and another machine's only if you run it there.</p>"
+    )
+
+
 def limitations(path: Path = ROOT / "docs" / "KNOWN_LIMITATIONS.md") -> str:
     items = []
     for raw in path.read_text(encoding="utf-8").splitlines():
@@ -491,6 +579,150 @@ def features_list(config: dict[str, Any], repo_url: str) -> str:
             f'<li class="card feature"><h3>{esc(row["name"])} {chip(row["chip"])}</h3><p>{inline_code(row["text"])}{link}</p></li>'
         )
     return '<ul class="grid features">' + "".join(cards) + "</ul>"
+
+
+# --- Interval plots -----------------------------------------------------------------------------------------------------
+
+# A dot at the rate and a bar for its Wilson 95 percent interval, one row each, on an axis from 0 to 100 percent. Inline SVG written at
+# build time, so it needs no script. A position is `x = left + value * width` for a value from 0 to 1; the dashboard's plot
+# (`dashboard/static/viz.js`, `PLOT`) uses the same numbers, and a test compares them. A plot prints only what its table also prints.
+PLOT = {"total": 760, "left": 260, "width": 280, "row": 34, "top": 26}
+
+
+@dataclass(frozen=True)
+class PlotRow:
+    label: str
+    n: Any
+    rate: Any
+    interval: Any
+
+    @property
+    def measured(self) -> bool:
+        def share(value: Any) -> bool:
+            return isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value <= 1
+
+        return (
+            isinstance(self.n, int)
+            and self.n > 0
+            and share(self.rate)
+            and isinstance(self.interval, (list, tuple))
+            and len(self.interval) == 2
+            and all(share(v) for v in self.interval)
+        )
+
+
+def x_at(value: float) -> float:
+    return round(PLOT["left"] + value * PLOT["width"], 2)
+
+
+def _tfig(value: Any) -> str:
+    """`fig()` inside SVG text: the same mark on a measured number."""
+    return f'<tspan class="fig">{esc(value)}</tspan>'
+
+
+def interval_plot(key: str, title: str, rows: list[PlotRow]) -> str:
+    """One plot as inline SVG. `key` makes its ids unique on the page. A row that was not measured is hatched and says so."""
+    if not rows:
+        return ""
+    left, width, row_height, top = PLOT["left"], PLOT["width"], PLOT["row"], PLOT["top"]
+    height = top + len(rows) * row_height + 6
+    parts: list[str] = []
+    if any(r.measured for r in rows):  # with nothing measured there is no axis to read
+        for tick in (0, 0.25, 0.5, 0.75, 1):
+            x = x_at(tick)
+            parts.append(
+                f'<line class="p-grid" x1="{x}" y1="{top - 6}" x2="{x}" y2="{height - 4}"/>'
+                f'<text class="p-axis" x="{x}" y="14" text-anchor="middle">{round(tick * 100)}%</text>'
+            )
+    described = []
+    for index, row in enumerate(rows):
+        y = top + index * row_height + row_height // 2
+        parts.append(f'<text x="{left - 14}" y="{y + 4}" text-anchor="end">{esc(row.label)}</text>')
+        if row.measured:
+            rate, low, high = (_percent(v) for v in (row.rate, *row.interval))
+            low_x, high_x = x_at(row.interval[0]), x_at(row.interval[1])
+            parts.append(f'<line class="p-interval" x1="{low_x}" y1="{y}" x2="{high_x}" y2="{y}"/>')
+            parts += [
+                f'<line class="p-interval" x1="{x}" y1="{y - 6}" x2="{x}" y2="{y + 6}"/>'
+                for x in (low_x, high_x)
+            ]
+            parts.append(f'<circle class="p-dot" cx="{x_at(row.rate)}" cy="{y}" r="5"/>')
+            words = f"{_tfig(rate)} ({_tfig(low)} to {_tfig(high)}), n={_tfig(row.n)}"
+            described.append(f"{row.label}: {rate}, interval {low} to {high}, n={row.n}")
+        else:
+            parts.append(
+                f'<rect class="p-nm" x="{left}" y="{y - 9}" width="{width}" height="18" rx="4" fill="url(#{key}-hatch)"/>'
+            )
+            known = isinstance(row.n, int)
+            words = "Not measured yet" + (f", n={_tfig(row.n)}" if known else "")
+            described.append(f"{row.label}: Not measured yet" + (f", n={row.n}" if known else ""))
+        parts.append(f'<text x="{left + width + 16}" y="{y + 4}">{words}</text>')
+    desc = (
+        "Each rate with its Wilson 95 percent interval, on an axis from 0 to 100 percent. "
+        + ". ".join(described)
+        + "."
+    )
+    return (
+        f'<div class="plot-wrap" tabindex="0" role="region" aria-label="{esc(title)}">'
+        f'<svg class="plot" viewBox="0 0 {PLOT["total"]} {height}" width="{PLOT["total"]}" height="{height}" role="img" '
+        f'aria-labelledby="{key}-title {key}-desc">'
+        f'<title id="{key}-title">{esc(title)}</title><desc id="{key}-desc">{esc(desc)}</desc>'
+        f'<defs><pattern id="{key}-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+        f'<line class="p-hatch" x1="0" y1="0" x2="0" y2="8"/></pattern></defs>'
+        + "".join(parts)
+        + "</svg></div>"
+    )
+
+
+def attacks_plot(results: dict[str, Any]) -> str:
+    """The Attack Lab's containment rate: the plot and, because the other table lists verdicts only, the same numbers as a table."""
+    run = results.get("attacks")
+    if not run:
+        return ""
+    share = run.get("containment") or {}
+    row = PlotRow("Contained, of attempted", share.get("trials"), share.get("rate"), share.get("wilson_95"))
+    if row.measured:
+        cells = [
+            td(fig(share["successes"])),
+            td(fig(row.n)),
+            td(fig(_percent(row.rate)), "result"),
+            td(f"{fig(_percent(row.interval[0]))} to {fig(_percent(row.interval[1]))}"),
+        ]
+    else:
+        cells = [td(NOT_MEASURED, "result") for _ in range(4)]
+    header = ["Measure", "Contained", "Attempted", "Containment rate", "Wilson interval (95 percent)"]
+    return interval_plot("plot-attacks", "Attack Lab containment rate", [row]) + table(
+        "Attack Lab containment rate; skipped attacks were not attempted",
+        header,
+        [[th_row(esc(row.label)), *cells]],
+        css="containment",
+    )
+
+
+def bench_plot(results: dict[str, Any]) -> str:
+    bench = results.get("bench")
+    if not bench:
+        return ""
+    rows = [
+        PlotRow(
+            CONFIG_LABELS.get(name, name),
+            config["overall"].get("runs"),
+            config["overall"].get("success_rate"),
+            config["overall"].get("wilson_95"),
+        )
+        for name, config in bench["configs"].items()
+    ]
+    return interval_plot("plot-bench", "Benchmark success rate by configuration", rows)
+
+
+def challenger_plot(results: dict[str, Any]) -> str:
+    block = results.get("challenger")
+    if not block:
+        return ""
+    shares = [(label, block[key]) for key, label in SHARE_ROWS]
+    shares += [(f"Recall on {name}", row["recall"]) for name, row in block["classes"].items()]
+    rows = [PlotRow(label, s.get("trials"), s.get("rate"), s.get("wilson_95")) for label, s in shares]
+    return interval_plot("plot-challenger", "Gate G5 against planted defects", rows)
 
 
 # --- The guided tour ----------------------------------------------------------------------------------------------------
@@ -655,6 +887,7 @@ class Context:
     config: dict[str, Any]
     results: dict[str, Any]
     repo_url: str
+    evidence: dict[str, Any]
 
     def generated(self, name: str) -> str | None:
         makers: dict[str, Callable[[], str]] = {
@@ -662,10 +895,16 @@ class Context:
             "gates_cards": lambda: gates_cards(self.site / "src"),
             "settings_table": settings_table,
             "attacks_table": lambda: attacks_table(self.results),
+            "attacks_plot": lambda: attacks_plot(self.results),
+            "bench_plot": lambda: bench_plot(self.results),
+            "challenger_plot": lambda: challenger_plot(self.results),
             "attacks_meta": lambda: attacks_meta(self.results),
             "bench_table": lambda: bench_table(self.results),
             "bench_meta": lambda: bench_meta(self.results),
             "context_table": lambda: context_table(self.results),
+            "challenger_table": lambda: challenger_table(self.results),
+            "challenger_meta": lambda: challenger_meta(self.results),
+            "evidence_meta": lambda: evidence_meta(self.results, self.evidence, self.repo_url),
             "limitations": limitations,
             "quickstart": lambda: quickstart(self.config, self.repo_url),
             "capabilities_table": lambda: capabilities_table(self.config),
@@ -696,6 +935,12 @@ def expand(text: str, ctx: Context, depth: int = 0) -> str:
         raise SiteError(f"unknown placeholder {match[0]}")
 
     return TOKEN.sub(replace, text)
+
+
+def read_evidence(path: Path) -> dict[str, Any]:
+    """The provenance of the figures. A missing file means no evidence run is committed."""
+    document = read_results(path)
+    return document if "run" in document else {"schema": 1, "run": None}
 
 
 def read_results(path: Path) -> dict[str, Any]:
@@ -765,6 +1010,7 @@ def build(
     repo_url: str | None = None,
     release: bool = False,
     results_path: Path | None = None,
+    evidence_path: Path | None = None,
     environ: Mapping[str, str] | None = None,
     git_remote: Callable[[], str | None] = _git_origin,
     social: bool = True,
@@ -788,6 +1034,7 @@ def build(
         raise SiteError("status chips are not valid:\n  " + "\n  ".join(problems))
 
     results = read_results(results_path or site / "data" / "results.json")
+    evidence = read_evidence(evidence_path or site / "data" / "evidence.json")
     tour = read_tour(site, warnings)
     toolforge = _toolforge()
     site_url = (config.get("site_url") or default_site_url(url)).rstrip("/") + "/"
@@ -815,7 +1062,7 @@ def build(
         lambda m: values.get(m[1], m[0]), social_meta(site_url, has_image, "assets/social.png")
     )
     values.update(tour_values(tour, config, url))
-    ctx = Context(ROOT, site, values, config, results, url)
+    ctx = Context(ROOT, site, values, config, results, url, evidence)
 
     src = site / "src"
     (dist / "index.html").write_text(
@@ -828,6 +1075,7 @@ def build(
     (dist / "data").mkdir(exist_ok=True)
     documents = {
         "results.json": results,
+        "evidence.json": evidence,
         "tour.json": tour.data,
         "tour_captions.json": tour.captions,
         "glossary.json": tour.glossary,

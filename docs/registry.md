@@ -21,7 +21,7 @@ deletes blob files only (see "Garbage collection").
 | `tools` | One row per tool name and the version that is `active` now (or none). |
 | `versions` | One row per version: status, `code_sha` (hash of the package archive), `blob_sha` (the frozen package, once built), the manifest as JSON, who created it, its parent version, timestamps. The tool source is **not** in this table; the blob is the source of truth. |
 | `gate_results` | One row per gate run: gate, `passed` / `failed` / `skipped`, detail (plain JSON, capped at 64 KB), start and finish time. |
-| `calls` | One row per finished call: ok, duration, error class, session id, time. |
+| `calls` | One row per finished call: ok, duration, error class, session id, time. Since schema version 6 also `total_ms` and `phase_ms_json`, the same numbers as the call's `forge.call.finished` event. Both are `NULL` ("not measured", never zero) for a call from before that, a session step and a browser plan. |
 | `approvals` | One row per approval request: its state (`pending`, `approved`, `denied`), who decided and the request document. The flow is in [approvals](approvals.md). |
 | `tool_search` | The full-text index over name, description, `when_to_use` and example text. It has rows only for `active` versions. |
 | `demand` | One row per need that `forge_find` could not meet: the cleaned query, how often, first and last seen, best confidence (`none` or `low`). See "Demand signals". |
@@ -134,6 +134,15 @@ from every view) until the next `forge_find` miss.
 **Who can read it.** The operator only. A query is one agent's text, and showing it to another agent would open a channel between them.
 `list_wanted` is in `OPERATOR_ONLY`, so the server package can never import it; no meta tool reads the table; and the `forge_find` reply is
 the same whether or not a row was written. A failure to record is logged and never reaches the agent.
+
+## Backup and restore
+
+`toolforge registry backup OUT.tar [--no-ledgers] [--with-keys]` writes one archive: a consistent copy of the SQLite file made with SQLite's
+own backup call, the blobs, the ledgers, and `meta.json` with the SHA-256 of every member, the ToolForge version and the schema version.
+Signing keys are left out unless `--with-keys` is given. `toolforge registry restore IN.tar --into DIR` refuses a non-empty destination,
+treats the archive as hostile (plain files only, safe names, entry and size caps), checks every hash before writing, migrates an older
+schema and refuses a newer one. The format, the rules and what a ledger check after a restore means are in [operations](operations.md);
+the code is `registry/backup.py`. A backup changes nothing in the data directory. It does not include `operators.json` (the dashboard's named operators); add them again after a restore.
 
 ## Statistics
 

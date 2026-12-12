@@ -70,7 +70,7 @@ make demo-up                  # or: docker compose up -d --build
 ```
 
 The MCP server is at `http://127.0.0.1:8765/mcp` and the dashboard at `http://127.0.0.1:8787/`; both listen on loopback only and want their bearer
-token. The containers never mount the Docker socket: they use a proxy that allows only the calls MiniLocker makes. Details, client configuration and
+token (for the dashboard, an operator token from `toolforge operators add`, or the deprecated `TOOLFORGE_DASHBOARD_TOKEN`). The containers never mount the Docker socket: they use a proxy that allows only the calls MiniLocker makes. Details, client configuration and
 the security rules are in [docs/clients.md](docs/clients.md). This compose setup was written without a Docker daemon to try it on; the file and its
 guards are tested, a full start has not been (see [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md)).
 
@@ -119,7 +119,10 @@ sandbox produced it.
 
 `toolforge dashboard` serves a local web page (http://127.0.0.1:8787/) where you read the registry, the gates and the Blast Radius report, see the
 permission diff of an approval request, and approve, deny, promote, quarantine, release or roll back with the same refusals as the command line.
-It is a separate process from `toolforge serve`; an agent has no route to it. See [docs/dashboard.md](docs/dashboard.md).
+It is a separate process from `toolforge serve`; an agent has no route to it. Name the people who may use it with `toolforge operators add alice --role viewer`
+(or `--role admin`): a viewer can read every page and decide nothing, each token can be revoked with `toolforge operators revoke`, and the name goes into the
+history of what the operator did. A command-line action records the operating system user instead, which is a label and not proof. See
+[docs/dashboard.md](docs/dashboard.md#operators-and-roles).
 
 ## Measuring it
 
@@ -127,7 +130,10 @@ It is a separate process from `toolforge serve`; an agent has no route to it. Se
   ToolForge, with Wilson 95 percent intervals. `python -m bench context` needs neither Docker nor a model. [docs/BENCHMARK.md](docs/BENCHMARK.md).
 * **The Attack Lab:** `toolforge attacks run` plays a catalogue of hostile tool authors against the pipeline and the sandbox and says what was
   contained, what breached and what was inconclusive. [docs/ATTACKS.md](docs/ATTACKS.md).
-* **No results are committed.** Numbers appear only when you run these; a figure that was not measured is written "not measured", never 0.
+* **Results are committed only with their provenance.** `python scripts/run_evidence.py` runs every measurement once and
+  `python scripts/publish_evidence.py` commits what it can recompute: the model, the date, the commit and the machine go beside every figure
+  (`site/data/evidence.json`, `docs/results/`). They are one machine's, one model's and one date's. A figure that was not measured is
+  written "not measured", never 0, and the repository says so until a run is published.
 
 ## MiniLocker
 
@@ -143,7 +149,8 @@ relying on a tool the system has verified: the container is the security boundar
 
 [SECURITY.md](SECURITY.md) is the threat model: what is protected, from whom, what is promised (each promise names the test that proves it) and
 what is not. It also says how to report a problem. Other reference pages: [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md),
-[docs/PERFORMANCE.md](docs/PERFORMANCE.md), [docs/doctor.md](docs/doctor.md), and the [changelog](CHANGELOG.md).
+[docs/PERFORMANCE.md](docs/PERFORMANCE.md), [docs/doctor.md](docs/doctor.md), [docs/operations.md](docs/operations.md) (metrics, ledger
+check, backup and restore), and the [changelog](CHANGELOG.md).
 
 ## Repository map
 

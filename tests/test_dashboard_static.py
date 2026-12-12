@@ -13,6 +13,7 @@ from toolforge.registry import Registry
 
 STATIC = Path(str(resources.files("toolforge.dashboard") / "static"))
 JS = (STATIC / "app.js").read_text(encoding="utf-8")
+SCRIPTS = sorted(STATIC.glob("*.js"))  # every script the page loads, viz.js among them
 HTML = (STATIC / "index.html").read_text(encoding="utf-8")
 
 # Every way this file could turn a string into markup, a script or a navigation.
@@ -44,9 +45,27 @@ def code_only(text: str) -> str:
     return "\n".join(re.sub(r"^\s*//.*$", "", line) for line in text.splitlines())
 
 
+@pytest.mark.parametrize("script", SCRIPTS, ids=lambda p: p.name)
 @pytest.mark.parametrize("sink", FORBIDDEN)
-def test_the_script_has_no_html_or_code_sink(sink: str) -> None:
-    assert sink not in code_only(JS)
+def test_the_script_has_no_html_or_code_sink(sink: str, script: Path) -> None:
+    assert sink not in code_only(script.read_text(encoding="utf-8"))
+
+
+def test_every_script_is_loaded_by_the_page_and_none_sets_a_style_attribute() -> None:
+    assert [p.name for p in SCRIPTS] == ["app.js", "viz.js"]
+    assert HTML.index('src="/static/viz.js"') < HTML.index('src="/static/app.js"'), "app.js uses window.Viz"
+    code = code_only((STATIC / "viz.js").read_text(encoding="utf-8"))
+    assert ".srcdoc" not in code and "style:" not in code and "'style'" not in code
+    assert "fetch(" not in code, "the pictures draw what they are given"
+
+
+def test_the_pictures_did_not_loosen_the_content_security_policy() -> None:
+    from toolforge.dashboard.app import PAGE_CSP
+
+    assert PAGE_CSP == (
+        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    )
 
 
 def test_the_only_markup_sink_is_a_sandboxed_frame() -> None:
@@ -79,7 +98,7 @@ def test_a_hash_is_the_only_thing_the_script_navigates_with() -> None:
 def test_the_page_files_are_packaged_and_the_server_returns_them(tmp_path) -> None:
     with Registry(tmp_path / "home") as registry:
         _, client, _ = make_dashboard(tmp_path, registry)
-        for name, kind in (("app.js", "javascript"), ("style.css", "css")):
+        for name, kind in (("app.js", "javascript"), ("viz.js", "javascript"), ("style.css", "css")):
             res = client.get(f"/static/{name}")
             assert (
                 res.status_code == 200
@@ -105,3 +124,11 @@ def test_nested_lists_of_nodes_are_flattened_all_the_way() -> None:
     code = code_only(JS)
     assert "kids.flat(Infinity)" in code and "nodes.flat(Infinity)" in code
     assert ".flat()" not in code
+
+
+def test_the_phase_bar_is_sized_through_the_style_object_not_an_inline_attribute() -> None:
+    """The page's policy refuses a `style` attribute, so a segment's width is set on `.style`, and the page never writes the attribute."""
+    code = code_only(JS)
+    assert code.count(".style.width") == 1
+    assert "style:" not in code and "'style'" not in code and '"style"' not in code
+    assert "function viewCall" in code and "'/calls/'" in code
