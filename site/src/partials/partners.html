@@ -1,0 +1,45 @@
+<section id="partners" class="section" aria-labelledby="partners-title">
+  <div class="wrap">
+    <div class="prose">
+      <h2 id="partners-title">Where the three partners fit</h2>
+      <p class="summary">Wellknown helps before a tool is built, Sandcovery and BoxLite check it afterwards, and a person still decides.</p>
+      <p>Each partner does one job at one point in a tool’s life. All three are optional and off by default, and none of them can approve a tool.</p>
+    </div>
+    <ol class="grid three partner-cards">
+      <li class="card">
+        <h3>Wellknown</h3>
+        <p><strong>When it runs.</strong> Before a tool is built, when the registry has no confident match.</p>
+        <p><strong>What you get.</strong> Public agents and MCP servers that may already do the job, so the work is not repeated. A listing is text from a third party: it is cleaned and never run.</p>
+        <p class="example"><strong>Proof.</strong> Run with a real key, it returned results from the live index. Try it through the <code>forge_discover</code> tool. <a href="{{repo_url}}/blob/main/src/toolforge/partners/wellknown.py">Code</a></p>
+      </li>
+      <li class="card">
+        <h3>Sandcovery</h3>
+        <p><strong>When it runs.</strong> After a tool is registered, when an operator asks for a second opinion with <code>toolforge corroborate</code>.</p>
+        <p><strong>What you get.</strong> The tool’s own tests, run again in a separate sandbox with the network off. The answer is agreed, disagreed or skipped, and it never changes the tool’s status.</p>
+        <p class="example"><strong>Proof.</strong> Recorded on 13 December 2026 for <code>csv_summary@1.0.4</code>: agreed. <a href="{{repo_url}}/blob/main/src/toolforge/partners/sandcovery.py">Code</a></p>
+        {{partners_dashboard}}
+      </li>
+      <li class="card">
+        <h3>BoxLite</h3>
+        <p><strong>When it runs.</strong> Only when Sandcovery could not run the check, for instance because it was unreachable.</p>
+        <p><strong>What you get.</strong> The same check in a BoxLite Cloud box, so an outage does not leave a gap. If Sandcovery disagreed, that answer stands: the backup is never asked for a better one.</p>
+        <p class="example"><strong>Proof.</strong> With Sandcovery made unreachable on purpose (a simulated outage), BoxLite took over and agreed on the same tool, on the same day. <a href="{{repo_url}}/blob/main/src/toolforge/partners/boxlite.py">Code</a></p>
+      </li>
+    </ol>
+    <figure class="pipeline">
+      <ol class="pipe" aria-label="The life of a tool, and where the partners come in">
+        <li class="pipe-step"><span class="pipe-n">1</span><span class="pipe-name">Need</span><span class="pipe-text">An agent has no tool for the job.</span></li>
+        <li class="pipe-step pipe-partner"><span class="pipe-n">2</span><span class="pipe-tag">Partner</span><span class="pipe-name">Wellknown search</span><span class="pipe-text">Look for an existing tool before building one.</span></li>
+        <li class="pipe-step"><span class="pipe-n">3</span><span class="pipe-name">Forge</span><span class="pipe-text">The agent writes the tool, its tests and a label of what it may touch.</span></li>
+        <li class="pipe-step"><span class="pipe-n">4</span><span class="pipe-name">Local gates</span><span class="pipe-text">Checked in a locked sandbox on your machine. A gate that could not run says skipped.</span></li>
+        <li class="pipe-step pipe-partner"><span class="pipe-n">5</span><span class="pipe-tag">Partner</span><span class="pipe-name">Sandcovery</span><span class="pipe-text">The same tests again, somewhere else.</span><span class="pipe-takeover"><strong>BoxLite</strong> takes over if Sandcovery cannot check.</span></li>
+        <li class="pipe-step"><span class="pipe-n">6</span><span class="pipe-name">A person approves</span><span class="pipe-text">They read the approval brief. The agent cannot do this.</span></li>
+        <li class="pipe-step"><span class="pipe-n">7</span><span class="pipe-name">Reuse</span><span class="pipe-text">The next agent finds the tool on the shelf.</span></li>
+      </ol>
+      <figcaption>Steps 3, 4 and 6 are ToolForge’s own and work with no partner at all. The simulated outage is how BoxLite’s takeover was shown: Sandcovery was made unreachable on purpose.</figcaption>
+    </figure>
+    <div class="prose">
+      <p class="meta">The limits of each integration, and what leaves your machine, are in <a href="{{repo_url}}/blob/main/docs/PARTNERS.md">docs/PARTNERS.md</a>.</p>
+    </div>
+  </div>
+</section>

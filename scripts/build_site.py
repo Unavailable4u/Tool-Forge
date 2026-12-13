@@ -1063,6 +1063,16 @@ def build(
         if dashboard_url
         else "",
         "tour_primary": "" if dashboard_url else " btn-primary",
+        # The same rule for the menu entry and for the link under the Sandcovery card: both exist only beside a dashboard.
+        "dashboard_nav": f'<li><a href="{esc(dashboard_url)}">Dashboard</a></li>\n        '
+        if dashboard_url
+        else "",
+        "partners_dashboard": (
+            f'<p class="meta"><a href="{esc(dashboard_url)}#/versions/csv_summary/1.0.4">'
+            "Read this second opinion in the live dashboard</a></p>"
+        )
+        if dashboard_url
+        else "",
     }
     values["social_meta"] = TOKEN.sub(
         lambda m: values.get(m[1], m[0]), social_meta(site_url, has_image, "assets/social.png")

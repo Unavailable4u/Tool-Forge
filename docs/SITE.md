@@ -37,10 +37,19 @@ already knows the answer, so a list is never copied by hand.
 | `{{tour_quickstart}}` | the same `quickstart` list in `site/site.json` as `{{quickstart}}` |
 | `{{limitations}}` | the bullets of `docs/KNOWN_LIMITATIONS.md` |
 | `{{quickstart}}`, `{{capabilities_table}}`, `{{features_list}}` | `site/site.json` |
+| `{{dashboard_cta}}`, `{{dashboard_nav}}`, `{{partners_dashboard}}`, `{{tour_primary}}` | `--dashboard-url`: the hero button, the menu entry and the link under the Sandcovery card exist only when the build sits beside a dashboard, so a GitHub Pages build has none of them |
 | `{{partial:NAME}}`, `{{svg:NAME}}`, `{{icon:NAME}}` | `site/src/partials/NAME.html`, `site/src/assets/NAME.svg`, `site/src/assets/gates/NAME.svg` |
 | `{{repo_url}}`, `{{title}}`, `{{tagline}}`, `{{description}}`, `{{version}}`, `{{generated_on}}`, `{{site_url}}`, `{{social_meta}}` | the resolved address, `site/site.json`, the package version and `results.json` |
 
 An unknown placeholder or partial stops the build. The output is deterministic: two builds are byte-identical.
+
+## Order of the page
+
+Hero, **Partners** (three cards and the pipeline), Tour, Gates, **Oversight** (Human+Tech Week), then the reference sections: problem, idea,
+architecture, capabilities, features, security, evidence, tools, quick start, limits, FAQ. The menu is Partners, Tour, Dashboard (only beside a
+dashboard), How it works, Oversight, Evidence, Quick start. `tests/test_site_html.py` pins the order and `tests/test_site_partners.py` checks the
+partner cards: each names when it runs, what you get and a proof, and the Sandcovery proof must match `showcase-data/corroboration/`. The proof
+lines say only what `README.md` says was run; change them together.
 
 ## Editing the copy
 

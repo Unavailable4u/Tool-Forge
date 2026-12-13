@@ -484,8 +484,21 @@ strong {
 .cta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.8rem;
-  margin: 2rem 0 0;
+  align-items: center;
+  gap: 0.8rem 1.4rem;
+  margin: 1.5rem 0 0;
+}
+
+.cta-link {
+  color: var(--fg);
+  font: 700 1rem/1.2 var(--sans);
+  font-stretch: 90%;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.cta-link:hover {
+  color: var(--link);
 }
 
 /* ---- hero ---- */
@@ -526,6 +539,15 @@ strong {
   max-width: 34rem;
   color: var(--muted);
   font-size: 1rem;
+}
+
+.hero-partners {
+  max-width: 34rem;
+  margin: 1.1rem 0 0;
+  padding-left: 0.9rem;
+  border-left: 4px solid var(--accent);
+  font-size: 1rem;
+  line-height: 1.5;
 }
 
 /* the routing sheet: what a tool goes through, with the inspector's stamp on it */
@@ -765,6 +787,77 @@ strong {
   margin-right: 0.2rem;
   font-size: 2.2rem;
   vertical-align: -0.12em;
+}
+
+/* ---- partners: the life of a tool, with the three partner steps marked ---- */
+.pipeline {
+  margin: 2.5rem 0 0;
+  padding: 1.2rem;
+  background: var(--surface);
+  border: 1.5px solid var(--fg);
+}
+
+.pipeline figcaption {
+  margin-top: 1.1rem;
+}
+
+.pipeline + .prose {
+  margin-top: 1.5rem;
+}
+
+.pipe {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pipe-step {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.9rem 0.8rem 1rem;
+  border-top: 3px solid var(--fg);
+  border-right: 1px solid var(--line);
+}
+
+.pipe-step:last-child {
+  border-right: 0;
+}
+
+.pipe-partner {
+  border-top-color: var(--accent);
+}
+
+.pipe-n,
+.pipe-tag {
+  color: var(--muted);
+  font: 600 0.8rem/1.2 var(--mono);
+}
+
+.pipe-tag {
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.pipe-name {
+  font: 800 1.15rem/1.15 var(--sans);
+  font-stretch: 80%;
+}
+
+.pipe-text {
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.pipe-takeover {
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.6rem;
+  border: 1.5px dashed var(--accent);
+  font-size: 0.92rem;
+  line-height: 1.4;
 }
 
 /* ---- the gates: seven inspection stations ---- */
@@ -1258,6 +1351,21 @@ pre code,
 }
 
 /* ---- narrow screens ---- */
+@media (max-width: 72rem) {
+  .pipe {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pipe-step {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .pipe-step:last-child {
+    border-bottom: 0;
+  }
+}
+
 @media (max-width: 62rem) {
   .hero-grid {
     grid-template-columns: minmax(0, 1fr);
