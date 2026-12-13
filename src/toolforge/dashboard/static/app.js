@@ -408,6 +408,84 @@
     show(head, figures([['different searches', String(data.wanted.length)], ['times asked', String(asked), asked ? 'warn' : '']]), intro, rows.length ? table(['query', 'asked', 'best match', 'first seen', 'last seen', 'to build it'], rows) : el('p', { class: 'muted' }, 'No unmet searches.'));
   }
 
+  // ---- partners ------------------------------------------------------------------------------------------------------------
+  // What Wellknown, Sandcovery and BoxLite have been asked and what they said. A second opinion is read from the saved result of
+  // `toolforge corroborate` and is labelled 'recorded'. The Wellknown search box exists only on the public demo (it asks the demo
+  // server, which holds the key) and its answer is labelled 'live'. Everything a partner or an agent wrote goes on the page as text:
+  // a listing's address is shown, never linked, and nothing is opened, run or installed.
+  const SEARCH_STATUS = { ok: 'ok', not_configured: 'warn', refused: 'warn', unavailable: 'bad', bad_reply: 'bad', rate_limited: 'warn' };
+  const OBSERVED_WORDS = { live: 'answered recently', recently_observed: 'seen recently', unavailable: 'did not answer', unknown: 'unknown' };
+  const OPINION_BADGE = { agreed: 'ok', disagreed: 'bad', skipped: 'warn' };
+  const MAX_SEARCH = 120; // the demo server's limit (showcase/app.py MAX_DEMO_QUERY)
+
+  function listing(c) {
+    const facts = [];
+    if (c.kind && c.kind !== 'other') facts.push(c.kind.replace(/_/g, ' '));
+    if (c.publisher) facts.push('publisher: ' + c.publisher + (c.claim_verified === true ? ' (claim verified by the index)' : c.claim_verified === false ? ' (claim not verified)' : ''));
+    if (c.observed) facts.push('the index says: ' + (OBSERVED_WORDS[c.observed] || c.observed));
+    if (typeof c.score === 'number') facts.push('score ' + c.score);
+    return el('li', { class: 'listing' },
+      el('strong', {}, c.name),
+      c.description ? el('p', {}, c.description) : null,
+      facts.length ? el('p', { class: 'muted' }, facts.join(' · ')) : null,
+      c.url ? el('code', { class: 'mono' }, c.url) : null);
+  }
+  function searchResult(data, status) {
+    const kind = SEARCH_STATUS[data.status] || 'warn';
+    const out = [el('p', {}, badge('live', 'info'), ' ', badge(String(data.status), kind), ' ', data.query ? 'for “' + data.query + '” ' : '', data.asked_at ? ['asked ', when(data.asked_at)] : null)];
+    if (data.note) out.push(el('div', { class: 'notice ' + (kind === 'bad' ? 'bad' : '') }, data.note));
+    const found = Array.isArray(data.candidates) ? data.candidates : [];
+    if (data.status === 'ok' && !found.length) out.push(el('p', { class: 'muted' }, 'The index answered and lists nothing for this. That is not proof that nothing exists.'));
+    if (found.length) {
+      out.push(el('ul', { class: 'listings' }, found.map(listing)),
+        el('p', { class: 'muted' }, 'These listings were written by third parties. ToolForge did not open, run or check them; to use one safely, build a tool so that it passes the gates.'));
+    }
+    return out;
+  }
+  function searchBox() {
+    const input = el('input', { type: 'search', maxlength: String(MAX_SEARCH), placeholder: 'what a tool should do, e.g. convert a PDF to text', 'aria-label': 'search Wellknown', autocomplete: 'off' });
+    const out = el('div', { 'aria-live': 'polite' });
+    const button = el('button', { class: 'primary' }, 'Search Wellknown');
+    const go = async () => {
+      const text = input.value.trim();
+      if (!text) { clear(out); out.append(el('p', { class: 'muted' }, 'Type what you are looking for.')); return; }
+      button.disabled = true; clear(out); out.append(el('p', { class: 'muted' }, 'Asking the index…'));
+      let data = null, status = 0;
+      try {
+        const res = await fetch('/demo/wellknown?q=' + enc(text), { headers: { Accept: 'application/json' }, credentials: 'omit', cache: 'no-store' });
+        status = res.status;
+        data = await res.json();
+      } catch (e) { data = null; }
+      clear(out);
+      if (!data || typeof data.status !== 'string') out.append(el('div', { class: 'notice bad' }, 'The demo server did not answer with a search result' + (status ? ' (HTTP ' + status + ')' : '') + '. Nothing was found, and that says nothing about what exists.'));
+      else out.append(...searchResult(data, status));
+      button.disabled = false;
+    };
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    button.addEventListener('click', go);
+    return el('div', {}, el('div', { class: 'row' }, input, button), out);
+  }
+
+  async function viewPartners() {
+    const data = await api('/second-opinions');
+    const rows = data.second_opinions.map((o) => [
+      o.in_registry ? link(o.ref, '#/versions/' + enc(o.name) + '/' + enc(o.version)) : el('span', { class: 'mono' }, o.ref),
+      o.provider,
+      [badge(o.status, OPINION_BADGE[o.status]), o.took_over_from ? [' ', badge('took over from ' + o.took_over_from, 'warn')] : null],
+      [o.summary, o.hints.length ? el('ul', {}, o.hints.map((h) => el('li', {}, h))) : null],
+      when(o.checked_at),
+      badge('recorded', 'verified')]);
+    const parts = [el('h2', {}, 'Partners'), sub('Where ToolForge asks Wellknown, Sandcovery and BoxLite, and what they said.')];
+    parts.push(el('h3', {}, 'Second opinions'),
+      el('p', { class: 'muted' }, 'Sandcovery re-runs a tool’s own tests in a sandbox that is not ToolForge’s; BoxLite is asked only when the first provider could not check. The result is evidence for the person approving. It never changes a tool’s status, and “skipped” means nothing was checked.'),
+      rows.length ? table(['tool', 'checked by', 'result', 'what it said', 'checked', 'source'], rows) : el('p', { class: 'muted' }, 'No second opinion has been recorded. Run: toolforge corroborate <name@version>'));
+    parts.push(el('h3', {}, 'Find what already exists (Wellknown)'),
+      el('p', { class: 'muted' }, 'Before an agent builds a tool it can ask the Wellknown index whether one exists (forge_discover). ToolForge keeps no Wellknown results, so nothing about it is recorded here.'));
+    if (demo) parts.push(searchBox());
+    else parts.push(el('p', { class: 'notice' }, 'Live search is part of the public demo (python -m toolforge.showcase), which holds the key on its server. This dashboard does not search.'));
+    show(parts);
+  }
+
   // Stored attack and benchmark results. An attack run (`toolforge attacks run --json`) is drawn from its fields; anything else is a table
   // for a familiar shape or plain text. Nothing is run from here. Only a `contained` verdict is green: breached is red, and inconclusive and
   // skipped stay amber, because an attack that could not be judged is not a defence that held.
@@ -606,6 +684,7 @@
       else if (section === 'calls' && a && b && parts[3]) await viewCall(a, b, parts[3]);
       else if (section === 'approvals' && a) await viewApproval(a);
       else if (section === 'approvals') await viewApprovals();
+      else if (section === 'partners') await viewPartners();
       else if (section === 'sessions') await viewSessions();
       else if (section === 'wanted') await viewWanted();
       else if (section === 'attacks') await viewResults('attacks', 'Attack lab');

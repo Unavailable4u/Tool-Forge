@@ -7,6 +7,11 @@ All notable changes are listed here, newest first. The version is in `pyproject.
 
 The first release that can commit measurements. Nothing is committed yet: a figure is accepted only with the run that produced it.
 
+### Partners page
+
+* The dashboard has a **Partners** page: every saved second opinion (*recorded*), and on the public demo a live Wellknown search (*live*).
+  The search runs on the server, which keeps the key, caps the query, and limits how often it may be asked. `GET /api/second-opinions` is new.
+
 ### Deploy files for the public demo
 
 * `deploy/showcase.Dockerfile` builds the website and serves it with the read-only dashboard from `showcase-data/`; `render.yaml` is a Render

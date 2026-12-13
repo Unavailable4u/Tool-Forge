@@ -12,6 +12,12 @@ the data folder to be named, so a developer's own `~/.toolforge` is never put on
 
 **Recorded data.** Overdue approval requests are not auto-denied here: the page shows the state that was recorded.
 
+**One live thing.** `GET /demo/wellknown?q=` asks the Wellknown index (the Partners page's search box). The key is read from the settings of
+this process and never leaves it: the reply holds the client's `status`, its `note` and the listings, as text. The query is capped
+(`MAX_DEMO_QUERY`), a secret-shaped query is refused by the client before anything is sent, and an `Allowance` limits how often it may be
+asked, for one caller and for everybody, because the index and its key are shared. Nothing is stored. Behind a proxy every caller can look
+like one address, and then the two limits are the same limit; that is safe, only less fair.
+
 `Host` and `Origin` are checked on every route by the dashboard's `NetGuard`, except `/healthz`, which a hosting platform calls with a
 `Host` of its own choosing and which says only `ok`.
 """
@@ -24,15 +30,22 @@ import re
 import shutil
 import sqlite3
 import tempfile
+import time
+import urllib.parse
+from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+import anyio
 
 from toolforge.config import Settings
 from toolforge.dashboard.app import Dashboard, build_dashboard
 from toolforge.errors import ConfigError
 from toolforge.netguard import is_loopback, token_text
-from toolforge.operators import VIEWER, OperatorStore
+from toolforge.operators import VIEWER, OperatorStore, now_iso
+from toolforge.partners.wellknown import WellknownClient
 from toolforge.registry.backup import DB_NAME
 
 DEMO_OPERATOR = "demo-visitor"
@@ -56,6 +69,13 @@ SECURITY_HEADERS = {
 }
 # The page carries the same policy in a <meta> tag; `frame-ancestors` only works as a header.
 SITE_CSP = "default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+WELLKNOWN_PATH = "/demo/wellknown"
+MAX_DEMO_QUERY = 120
+DEMO_RESULTS = 5
+# One caller may search this often, and all callers together this often, per window. The index and its key are shared.
+PER_CALLER, OVERALL, WINDOW_S = 6, 30, 60.0
+MAX_CALLERS = 2000
+API_CSP = "default-src 'none'; sandbox; frame-ancestors 'none'"
 _HOST_NAME = re.compile(r"[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?(:\d{1,5})?")
 
 
@@ -68,6 +88,47 @@ def public_host_name(value: str) -> str:
             hint="copy the host from the address your hosting service gave you",
         )
     return text
+
+
+class Allowance:
+    """A sliding window: at most `per_caller` takes by one caller and `overall` by all, in `window_s` seconds. One thread uses it."""
+
+    def __init__(
+        self,
+        per_caller: int = PER_CALLER,
+        overall: int = OVERALL,
+        window_s: float = WINDOW_S,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._per, self._all, self._window, self._clock = per_caller, overall, window_s, clock
+        self._seen: dict[str, deque[float]] = {}
+        self._together: deque[float] = deque()
+
+    def take(self, caller: str) -> int | None:
+        """None when allowed (and counted); else the whole seconds to wait."""
+        now = self._clock()
+        cutoff = now - self._window
+        while self._together and self._together[0] <= cutoff:
+            self._together.popleft()
+        for key in [k for k, hits in self._seen.items() if not hits or hits[-1] <= cutoff]:
+            # A caller who has been quiet for a window is forgotten, so the table cannot grow without end.
+            del self._seen[key]
+        mine = self._seen.get(caller)
+        if mine is not None:
+            while mine and mine[0] <= cutoff:
+                mine.popleft()
+        if len(self._together) >= self._all:
+            return max(1, int(self._together[0] + self._window - now) + 1)
+        if mine is not None and len(mine) >= self._per:
+            return max(1, int(mine[0] + self._window - now) + 1)
+        if mine is None:
+            # Too many different callers at once: they share one slot rather than grow the table.
+            if len(self._seen) >= MAX_CALLERS:
+                caller = "*"
+            mine = self._seen.setdefault(caller, deque())
+        mine.append(now)
+        self._together.append(now)
+        return None
 
 
 def _skip_links(folder: str, names: list[str]) -> list[str]:
@@ -136,10 +197,20 @@ async def _send(
 class ShowcaseApp:
     """Route a request to the dashboard or to the website. A pure ASGI app."""
 
-    def __init__(self, dashboard: Dashboard, site: Path, demo_token: str) -> None:
+    def __init__(
+        self,
+        dashboard: Dashboard,
+        site: Path,
+        demo_token: str,
+        *,
+        wellknown: WellknownClient | None = None,
+        allowance: Allowance | None = None,
+    ) -> None:
         self._dashboard = dashboard
         self._site = site.resolve()
         self._config = json.dumps({"token": demo_token, "role": VIEWER}).encode("utf-8")
+        self._wellknown = wellknown
+        self._allowance = allowance or Allowance()
 
     def __repr__(self) -> str:
         return "ShowcaseApp()"
@@ -183,12 +254,73 @@ class ShowcaseApp:
         if path == "/demo/config":
             await _send(send, 200, self._config, "application/json", {"Cache-Control": "no-store"}, head=head)
             return
+        if path == WELLKNOWN_PATH:
+            await self._search(scope, send, head=head)
+            return
         found = site_file(self._site, path)
         if found is None:
             await _send(send, 404, b"not found", "text/plain; charset=utf-8", {}, head=head)
             return
         headers = {"Cache-Control": "no-cache", "Content-Security-Policy": SITE_CSP}
         await _send(send, 200, found.read_bytes(), SITE_TYPES[found.suffix], headers, head=head)
+
+    async def _search(self, scope: dict, send: Any, *, head: bool) -> None:
+        """Ask Wellknown for one visitor. Always JSON: `status` says what happened, and the HTTP status only says whether to try again."""
+        headers = {"Cache-Control": "no-store", "Content-Security-Policy": API_CSP}
+
+        async def reply(status: int, body: dict[str, Any], extra: dict[str, str] | None = None) -> None:
+            body = {"source": "live", "asked_at": now_iso(), "candidates": [], "note": None, **body}
+            raw = json.dumps(body, ensure_ascii=True).encode("utf-8")
+            await _send(send, status, raw, "application/json", {**headers, **(extra or {})}, head=head)
+
+        try:
+            asked = urllib.parse.parse_qs(
+                (scope.get("query_string") or b"").decode("utf-8"), keep_blank_values=True, max_num_fields=8
+            ).get("q", [])
+        except (UnicodeDecodeError, ValueError):
+            asked = []
+        query = asked[0].strip() if len(asked) == 1 else ""
+        if not query:
+            await reply(400, {"status": "refused", "note": "type what you are looking for, once"})
+            return
+        if len(query) > MAX_DEMO_QUERY:
+            await reply(
+                400, {"status": "refused", "note": f"the query is longer than {MAX_DEMO_QUERY} characters"}
+            )
+            return
+        if self._wellknown is None:
+            await reply(
+                200,
+                {
+                    "status": "not_configured",
+                    "query": query,
+                    "note": "this server has no Wellknown search configured (TOOLFORGE_WELLKNOWN_ENABLED and TOOLFORGE_WELLKNOWN_BASE_URL), so nothing was asked",
+                },
+            )
+            return
+        client = scope.get("client")
+        wait = self._allowance.take(str(client[0]) if client else "-")
+        if wait is not None:
+            await reply(
+                429,
+                {
+                    "status": "rate_limited",
+                    "query": query,
+                    "note": f"too many searches just now; try again in {wait} seconds",
+                },
+                {"Retry-After": str(wait)},
+            )
+            return
+        found = await anyio.to_thread.run_sync(self._wellknown.search, query, DEMO_RESULTS)
+        await reply(
+            200,
+            {
+                "status": found.status,
+                "query": query,
+                "note": found.note,
+                "candidates": [c.as_dict() for c in found.candidates],
+            },
+        )
 
 
 @dataclass
@@ -217,6 +349,7 @@ def build_showcase(
     host: str | None = None,
     data: Path | None = None,
     runs_dir: Path | None = None,
+    wellknown: WellknownClient | None = None,
 ) -> Showcase:
     """Build the showcase. Raises `ConfigError`, before anything listens, for a setup that would publish more than a read-only demo."""
     if token_text(settings.dashboard_token) is not None:
@@ -271,13 +404,26 @@ def build_showcase(
     except BaseException:
         workdir.cleanup()
         raise
+    if wellknown is None and settings.wellknown_enabled and settings.wellknown_base_url.strip():
+        # The key stays in this process; no reply carries it.
+        wellknown = WellknownClient.from_settings(settings)
     return Showcase(
-        ShowcaseApp(dashboard, site, token), dashboard, bind, port, source, has_data, token, workdir
+        ShowcaseApp(dashboard, site, token, wellknown=wellknown),
+        dashboard,
+        bind,
+        port,
+        source,
+        has_data,
+        token,
+        workdir,
     )
 
 
 __all__ = [
     "DEMO_OPERATOR",
+    "MAX_DEMO_QUERY",
+    "WELLKNOWN_PATH",
+    "Allowance",
     "SNAPSHOT_DIRS",
     "Showcase",
     "ShowcaseApp",

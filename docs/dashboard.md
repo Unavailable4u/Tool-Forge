@@ -97,7 +97,15 @@ set. Recorded data is shown as it was: overdue approval requests are not auto-de
 
 To publish it, set `TOOLFORGE_SHOWCASE_PUBLIC_HOST` (the host name visitors use) and `TOOLFORGE_SHOWCASE_DATA` (the folder to show, which
 everybody will be able to read, so look through it first). The port comes from `--port`, else `PORT`, else 8080. Put it behind the
-hosting platform's TLS. `/healthz` answers `ok` for health checks. It has no rate limit of its own.
+hosting platform's TLS. `/healthz` answers `ok` for health checks.
+
+The **Partners** page (`#/partners`) lists every saved second opinion (`corroboration/`: tool, provider, result, when, and which provider took over
+when the first could not check), labelled *recorded*. On the public demo it also has a search box for Wellknown, labelled *live*:
+`GET /demo/wellknown?q=` asks the index from the server, so the key (`TOOLFORGE_WELLKNOWN_API_KEY`, with `TOOLFORGE_WELLKNOWN_ENABLED=true` and
+`TOOLFORGE_WELLKNOWN_BASE_URL`) never reaches the browser. The reply carries the client's own status (`ok`, `not_configured`, `refused`,
+`unavailable`, `bad_reply`) or `rate_limited`, and listings are shown as text, with no link. A query is at most 120 characters, a secret-shaped one is
+not sent, and the route allows 6 searches a minute per caller and 30 for everybody (behind a proxy every caller may look like one address; then
+the two limits are one limit). Nothing is stored. This is the only route of the demo that reaches another service.
 
 [DEPLOY_SHOWCASE.md](DEPLOY_SHOWCASE.md) has the Dockerfile, the Render blueprint and the steps.
 

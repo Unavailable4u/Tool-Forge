@@ -386,6 +386,10 @@ def build_dashboard(
     def sessions(state: Literal["open", "all"] = "open", limit: int | None = None) -> dict[str, Any]:
         return views.sessions_list(reg, state=state, limit=limit)
 
+    @read.get("/second-opinions")
+    def second_opinions() -> dict[str, Any]:
+        return views.second_opinions(settings, reg)
+
     @read.get("/wanted")
     def wanted(
         min_count: int | None = Query(default=None, ge=1), limit: int | None = Query(default=None, ge=1)

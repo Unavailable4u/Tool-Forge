@@ -58,9 +58,10 @@ starts a sandbox. The address on the website's GitHub button is the `REPO_URL` b
 
 ## Secrets
 
-The image holds none, and neither does `render.yaml`. Partner keys, when a later feature needs them, are set as environment variables in the
-host's own secret settings: `TOOLFORGE_WELLKNOWN_API_KEY`, `TOOLFORGE_SANDCOVERY_API_KEY`, `TOOLFORGE_BOXLITE_API_KEY` (`.env.example` lists
-the rest). The recorded demo needs none of them.
+The image holds none, and neither does `render.yaml`. Partner keys are set as environment variables in the host's own secret settings:
+`TOOLFORGE_WELLKNOWN_API_KEY`, `TOOLFORGE_SANDCOVERY_API_KEY`, `TOOLFORGE_BOXLITE_API_KEY` (`.env.example` lists the rest). The recorded demo
+needs none of them. The live Wellknown search on the Partners page needs `TOOLFORGE_WELLKNOWN_ENABLED=true` and `TOOLFORGE_WELLKNOWN_BASE_URL`
+(and the key, if the index wants one); without them the box answers that nothing was asked.
 
 ## What the image does not have
 

@@ -14,8 +14,10 @@ A number that was not measured is `null` with `measured: false`, never `0`.
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections import Counter, defaultdict
+from pathlib import Path
 from typing import Any
 
 from toolforge import ledger as ledger_mod
@@ -279,6 +281,50 @@ def second_opinion(settings: Settings, record: VersionRecord) -> dict[str, Any] 
         "hints": [clean_text(str(h), 300) for h in list(saved.get("hints") or [])[:5]],
         "checked_at": clean_text(str(saved.get("checked_at", "")), 40),
     }
+
+
+_TOOK_OVER = re.compile(r"^([a-z0-9_-]{1,40}) was tried first and did not check it")
+MAX_SECOND_OPINIONS = 200
+
+
+def second_opinions(settings: Settings, reg: Registry) -> dict[str, Any]:
+    """Every saved `toolforge corroborate` result, newest first, cleaned for display. It reads `corroboration/` and the registry, nothing else.
+
+    `took_over_from` is the provider that was asked first and did not check the tool, when the saved hints say so (the backup's result
+    starts with that note, see `corroborate.corroborate`); it is None otherwise. `in_registry` says whether the tool version still exists,
+    so the page links only to a page that opens.
+    """
+    folder = Path(settings.home) / corroborate.DIRECTORY
+    rows: list[dict[str, Any]] = []
+    try:
+        names = sorted(p for p in folder.glob("*.json") if p.is_file() and not p.is_symlink())
+    except OSError:
+        names = []
+    for path in names[:MAX_SECOND_OPINIONS]:
+        ref = path.stem
+        saved = corroborate.load(settings, ref)
+        if saved is None:
+            continue
+        name, _, version = ref.partition("@")
+        hints = [clean_text(str(h), 300) for h in list(saved.get("hints") or [])[:5]]
+        first = next((m.group(1) for h in hints if (m := _TOOK_OVER.match(h))), None)
+        rows.append(
+            {
+                "ref": ref,
+                "name": name,
+                "version": version,
+                "in_registry": reg.find_version(name, version) is not None,
+                "provider": clean_text(str(saved.get("provider", "")), 40),
+                "status": saved["status"],
+                "summary": clean_text(str(saved.get("summary", "")), 300),
+                "hints": hints,
+                "took_over_from": first,
+                "checked_at": clean_text(str(saved.get("checked_at", "")), 40),
+            }
+        )
+    # Newest first; a time that is not a date goes last.
+    rows.sort(key=lambda r: (r["checked_at"][:1].isdigit(), r["checked_at"]), reverse=True)
+    return {"second_opinions": rows, "count": len(rows)}
 
 
 def approval_brief(settings: Settings, registry: Registry, approval: Any) -> dict[str, Any] | None:
