@@ -120,6 +120,10 @@ class Settings(BaseSettings):
     sandcovery_base_url: str = ""  # empty: the public API (`partners.sandcovery.BASE_URL`)
     sandcovery_slug: str = "sandcovery/2x4:cheapest"
     sandcovery_image: str = "python:3.12-slim"
+    # BoxLite Cloud (`remote_provider = "boxlite"`)
+    boxlite_api_key: SecretStr | None = None
+    boxlite_base_url: str = ""  # empty: the public API (`partners.boxlite.BASE_URL`)
+    boxlite_image: str = "python:3.12-slim"
 
     # Network listeners; a token is required on any non-loopback host
     server_host: str = "127.0.0.1"

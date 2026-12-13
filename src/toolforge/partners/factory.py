@@ -30,7 +30,19 @@ def _sandcovery(settings: Settings) -> RemoteBackend:
     )
 
 
-BACKENDS: dict[str, Callable[[Settings], RemoteBackend]] = {"sandcovery": _sandcovery}
+def _boxlite(settings: Settings) -> RemoteBackend:
+    from toolforge.partners.boxlite import BoxliteBackend
+
+    key = settings.boxlite_api_key.get_secret_value().strip() if settings.boxlite_api_key else ""
+    if not key:
+        raise ConfigError(
+            "boxlite needs an API key",
+            hint="set TOOLFORGE_BOXLITE_API_KEY (https://app.boxlite.ai, API Keys)",
+        )
+    return BoxliteBackend(key, base_url=settings.boxlite_base_url, image=settings.boxlite_image)
+
+
+BACKENDS: dict[str, Callable[[Settings], RemoteBackend]] = {"sandcovery": _sandcovery, "boxlite": _boxlite}
 
 
 def make_remote_runner(settings: Settings) -> RemoteRunner | None:

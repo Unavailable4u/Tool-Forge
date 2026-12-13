@@ -1,6 +1,6 @@
 # Partner integrations
 
-Both are optional and off by default.
+All are optional and off by default.
 
 ## Wellknown: `forge_discover`
 
@@ -26,3 +26,24 @@ Limits:
   are never run remotely.
 - The box's size comes from `TOOLFORGE_SANDCOVERY_SLUG`; the tool's own memory limit is not applied there.
 - ToolForge does not measure the provider's hardening. The result is evidence for the operator and never changes a tool's status.
+
+## BoxLite Cloud: `toolforge corroborate`
+
+The same second opinion in a BoxLite Cloud box. Only one provider is configured at a time.
+
+```bash
+export TOOLFORGE_REMOTE_PROVIDER=boxlite
+export TOOLFORGE_BOXLITE_API_KEY=...   # https://app.boxlite.ai, API Keys
+python scripts/partner_smoke.py        # one real box: Python runs, network blocked, box destroyed
+toolforge corroborate my_tool@1.0.0    # exit 0 agreed, 1 disagreed, 2 nothing was checked
+```
+
+What leaves this machine: the same as for Sandcovery.
+
+Limits:
+
+- The box is created with networking `disabled`. It is destroyed and refused unless the reply confirms that and a connection attempt from
+  inside it fails.
+- The box has 1 vCPU and the tool's memory limit, at least 256 MiB.
+- A box left behind by a killed process stops after 10 idle minutes and is deleted 10 minutes later.
+- A running box is billed against the BoxLite wallet.
