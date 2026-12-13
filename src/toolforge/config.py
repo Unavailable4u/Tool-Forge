@@ -108,7 +108,13 @@ class Settings(BaseSettings):
     wellknown_enabled: bool = False
     wellknown_base_url: str = ""
     wellknown_api_key: SecretStr | None = None
+    # The header that carries the key: `Authorization` sends `Bearer <key>`, any other name sends the key as it is (for example `x-api-key`).
+    wellknown_key_header: str = Field("Authorization", pattern=r"^[A-Za-z0-9-]{1,40}$")
     wellknown_timeout_s: int = Field(8, ge=1, le=60)
+
+    # The second opinion (`toolforge corroborate`, docs/PARTNERS.md): a remote sandbox provider that re-runs a tool's own tests. Empty: none.
+    # A provider's own key and URL are settings of its backend (`toolforge.partners.factory.BACKENDS`).
+    remote_provider: str = ""
 
     # Network listeners; a token is required on any non-loopback host
     server_host: str = "127.0.0.1"

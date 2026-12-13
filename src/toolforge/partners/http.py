@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 MAX_RESPONSE_BYTES = 512 * 1024
+# Many APIs turn away the library default (`Python-urllib/3.x`) with a 403, so a request says who it is.
+USER_AGENT = "ToolForge (+https://github.com/Unavailable4u/Tool-Forge)"
 
 
 class PartnerUnavailable(Exception):
@@ -70,7 +72,7 @@ class UrllibJsonTransport:
         if not url_is_allowed(url):
             raise PartnerUnavailable("url_not_allowed")
         body = json.dumps(payload).encode("utf-8") if payload is not None else None
-        merged = {"Accept": "application/json", **headers}
+        merged = {"Accept": "application/json", "User-Agent": USER_AGENT, **headers}
         if body is not None:
             merged["Content-Type"] = "application/json"
         request = urllib.request.Request(url, data=body, headers=merged, method=method)  # noqa: S310 (url_is_allowed checked the scheme)

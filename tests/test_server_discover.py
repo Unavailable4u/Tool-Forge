@@ -39,7 +39,7 @@ def test_a_search_returns_third_party_listings_with_a_notice(tmp_path: Path) -> 
     assert out["status"] == "ok" and out["count"] == 2 and out["source"] == "wellknown"
     assert out["candidates"][0]["kind"] == "mcp_server"
     assert "not verified tools" in out["notice"]
-    assert stand.calls[0]["payload"]["query"] == "read a pdf"
+    assert "q=read+a+pdf" in stand.calls[0]["url"]
 
 
 def test_an_outage_is_reported_as_unavailable(tmp_path: Path) -> None:

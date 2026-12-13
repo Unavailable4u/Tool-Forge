@@ -15,6 +15,7 @@ from toolforge import __version__
 from toolforge import cli_approvals as approvals_commands
 from toolforge import cli_attacks as attacks_commands
 from toolforge import cli_build as build_commands
+from toolforge import cli_corroborate as corroborate_commands
 from toolforge import cli_dashboard as dashboard_commands
 from toolforge import cli_doctor as doctor_commands
 from toolforge import cli_health as health_commands
@@ -60,6 +61,7 @@ REGISTRARS: list[Callable[[argparse._SubParsersAction], None]] = [
     approvals_commands.register,
     attacks_commands.register,
     build_commands.register,
+    corroborate_commands.register,
     dashboard_commands.register,
     doctor_commands.register,
     health_commands.register,

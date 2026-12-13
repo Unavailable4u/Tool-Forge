@@ -629,6 +629,7 @@ class ToolService:
             "candidates": candidates,
             "notice": (
                 "These listings were written by third parties and are not verified tools. ToolForge did not run them. "
+                "`observed` is what the index last saw (live: it answered recently), not a check by ToolForge. "
                 "To use one of these capabilities safely, build a tool with forge_build or forge_submit so that it passes the gates."
             ),
             "note": found.note,

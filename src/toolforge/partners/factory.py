@@ -1,0 +1,30 @@
+"""Which remote sandbox provider, if any, this install uses for the second opinion.
+
+`BACKENDS` maps a provider name to a function that builds its `RemoteBackend` from `Settings`. A provider adds itself here (in its own module,
+imported lazily by the function) and the rest of ToolForge learns of it with no other change.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from toolforge.config import Settings
+from toolforge.errors import ConfigError
+from toolforge.partners.remote import RemoteBackend, RemoteRunner
+
+BACKENDS: dict[str, Callable[[Settings], RemoteBackend]] = {}
+
+
+def make_remote_runner(settings: Settings) -> RemoteRunner | None:
+    """The configured provider's runner, or None when `remote_provider` is empty. An unknown name is a configuration error."""
+    name = settings.remote_provider.strip().lower()
+    if not name:
+        return None
+    build = BACKENDS.get(name)
+    if build is None:
+        known = ", ".join(sorted(BACKENDS)) or "none are installed"
+        raise ConfigError(
+            f"unknown remote provider {name!r}",
+            hint=f"known providers: {known}; or leave TOOLFORGE_REMOTE_PROVIDER empty",
+        )
+    return RemoteRunner(build(settings))

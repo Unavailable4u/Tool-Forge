@@ -11,8 +11,10 @@
 Everything a listing says comes from a third party, so it is cleaned (`textsafety.sanitize`), capped, and its URL is kept only when it is
 HTTPS. Nothing here runs a listing, connects to the server it names or installs anything.
 
-VERIFY AGAINST THE WELLKNOWN DOCUMENTATION before the demo: the request body (`_body`), the auth header (`_headers`) and the reply keys
-(`_ITEM_KEYS`, `_field`) follow the Agentic Resource Discovery (ARD) search shape, and each is one small function so that a difference is a
+The request is `GET <search url>?q=<query>&limit=<n>` (`_request_url`), as Wellknown's own search is called; the key, when there is one, goes in
+the header named by `TOOLFORGE_WELLKNOWN_KEY_HEADER` (`_headers`: `Authorization` sends `Bearer <key>`, any other name sends the key as it is).
+The index is free to search, so leave the key empty if it answers without one. Check against the Wellknown documentation: the reply keys
+(`_ITEM_KEYS`, `_field`) follow the reply of Wellknown's search (`results[]` with `id`, `name`, `kind`, `summary`, `primaryEndpointUrl`, `status`), and each is one small function so that a difference is a
 one-line change. `tests/test_partners_wellknown.py` shows the shape the parser accepts.
 """
 
@@ -39,11 +41,13 @@ MAX_QUERY = 300
 _ITEM_KEYS = ("results", "entries", "items", "data", "hits")
 _KINDS = (
     ("mcp-server", "mcp_server"),
-    ("a2a-agent", "a2a_agent"),
+    ("a2a", "a2a_agent"),
     ("agent-card", "a2a_agent"),
     ("skill", "skill"),
     ("openapi", "api"),
 )
+# What the index says it last saw. It is the index's observation, not something ToolForge checked.
+_OBSERVED = ("live", "recently_observed", "unavailable", "unknown")
 
 
 @dataclass(frozen=True)
@@ -56,6 +60,9 @@ class Candidate:
     description: str
     url: str | None
     score: float | None
+    observed: str | None = None  # live | recently_observed | unavailable | unknown, as the index reports it
+    publisher: str | None = None
+    claim_verified: bool | None = None  # whether the index verified the publisher's claim to this listing
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -65,6 +72,9 @@ class Candidate:
             "description": self.description,
             "url": self.url,
             "score": self.score,
+            "observed": self.observed,
+            "publisher": self.publisher,
+            "claim_verified": self.claim_verified,
         }
 
 
@@ -84,7 +94,7 @@ def _field(item: dict[str, Any], *names: str) -> Any:
 
 
 def _kind(media_type: Any) -> str:
-    text = str(media_type or "").lower()
+    text = str(media_type or "").lower().replace("_", "-")
     for needle, kind in _KINDS:
         if needle in text:
             return kind
@@ -94,6 +104,14 @@ def _kind(media_type: Any) -> str:
 def _https_only(value: Any) -> str | None:
     text = sanitize(value, max_chars=300) if isinstance(value, str) else ""
     return text if urllib.parse.urlsplit(text).scheme == "https" else None
+
+
+def _observed(value: Any) -> str | None:
+    return value if isinstance(value, str) and value in _OBSERVED else None
+
+
+def _text_or_none(value: Any, limit: int) -> str | None:
+    return sanitize(value, max_chars=limit) if isinstance(value, str) and value.strip() else None
 
 
 def _score(value: Any) -> float | None:
@@ -123,8 +141,13 @@ def parse_candidates(payload: Any, limit: int) -> list[Candidate] | None:
                 name=sanitize(name, max_chars=100),
                 kind=_kind(_field(item, "type", "mediaType", "media_type", "kind")),
                 description=sanitize(_field(item, "description", "summary") or "", max_chars=240),
-                url=_https_only(_field(item, "url", "href", "endpoint")),
+                url=_https_only(
+                    _field(item, "primaryEndpointUrl", "primary_endpoint_url", "url", "href", "endpoint")
+                ),
                 score=_score(item.get("score")),
+                observed=_observed(item.get("status")),
+                publisher=_text_or_none(_field(item, "publisherName", "publisher_name", "publisher"), 80),
+                claim_verified=item["claimVerified"] if isinstance(item.get("claimVerified"), bool) else None,
             )
         )
         if len(found) >= min(limit, MAX_CANDIDATES):
@@ -139,9 +162,11 @@ class WellknownClient:
         api_key: str | None = None,
         *,
         timeout_s: float = 8.0,
+        key_header: str = "Authorization",
         transport: JsonTransport | None = None,
     ) -> None:
         self._url = search_url.strip()
+        self._key_header = key_header
         self._key = api_key or None
         self._timeout = timeout_s
         self._transport = transport or UrllibJsonTransport()
@@ -153,6 +178,7 @@ class WellknownClient:
             settings.wellknown_base_url,
             key,
             timeout_s=float(settings.wellknown_timeout_s),
+            key_header=settings.wellknown_key_header,
             transport=transport,
         )
 
@@ -160,11 +186,19 @@ class WellknownClient:
         return f"WellknownClient(url={self._url!r}, key={'set' if self._key else 'unset'})"
 
     # One function each, so a difference from the real documentation is a one-line change.
-    def _body(self, query: str, limit: int) -> dict[str, Any]:
-        return {"query": query, "limit": min(limit, MAX_CANDIDATES)}
+    def _request_url(self, query: str, limit: int) -> str:
+        parts = urllib.parse.urlsplit(self._url)
+        added = urllib.parse.urlencode({"q": query, "limit": min(limit, MAX_CANDIDATES)})
+        return urllib.parse.urlunsplit(
+            parts._replace(query=f"{parts.query}&{added}" if parts.query else added)
+        )
 
     def _headers(self) -> dict[str, str]:
-        return {"Authorization": f"Bearer {self._key}"} if self._key else {}
+        if not self._key:
+            return {}
+        if self._key_header.lower() == "authorization":
+            return {"Authorization": f"Bearer {self._key}"}
+        return {self._key_header: self._key}
 
     def search(self, query: str, limit: int = 5) -> Discovery:
         if not self._url or not url_is_allowed(self._url):
@@ -182,15 +216,21 @@ class WellknownClient:
             )
         try:
             reply: HttpReply = self._transport.request_json(
-                "POST", self._url, self._headers(), self._body(text, limit), self._timeout
+                "GET", self._request_url(text, limit), self._headers(), None, self._timeout
             )
         except PartnerUnavailable as exc:
             return Discovery("unavailable", note=f"the index did not answer ({exc})")
         if reply.status == 429:
             return Discovery("unavailable", note="the index is rate limiting this key; try again later")
-        if reply.status in (401, 403):
+        if reply.status == 401:
             return Discovery(
-                "unavailable", note="the index refused the key; check TOOLFORGE_WELLKNOWN_API_KEY"
+                "unavailable",
+                note="the index did not accept the key (HTTP 401); check TOOLFORGE_WELLKNOWN_API_KEY and TOOLFORGE_WELLKNOWN_KEY_HEADER",
+            )
+        if reply.status == 403:
+            return Discovery(
+                "unavailable",
+                note="the index refused the request (HTTP 403): the key may not have access, or something in front of the index blocked it",
             )
         if not 200 <= reply.status < 300:
             return Discovery("unavailable", note=f"the index answered with HTTP {reply.status}")
