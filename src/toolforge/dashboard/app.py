@@ -373,7 +373,10 @@ def build_dashboard(
             raise StarletteHTTPException(
                 404, {"code": "unknown_approval", "message": f"no approval request with id {approval_id}"}
             )
-        return views.approval_view(reg, found, with_text=True)
+        return {
+            **views.approval_view(reg, found, with_text=True),
+            "brief": views.approval_brief(settings, reg, found),
+        }
 
     @read.get("/sessions")
     def sessions(state: Literal["open", "all"] = "open", limit: int | None = None) -> dict[str, Any]:

@@ -330,6 +330,12 @@
     const a = await api('/approvals/' + enc(id));
     const r = a.requested || {};
     const parts = [el('h2', {}, 'Approval request #' + a.id + ' · ' + (a.label || '')), el('p', {}, badge(a.status), ' version is ', badge(a.version_status || 'unknown'), a.decided_by ? ' · decided by ' + a.decided_by + ' ' + when(a.decided_at) : '')];
+    const b = a.brief;
+    if (b) parts.push(el('h3', {}, 'Approval brief'), el('div', { class: 'card' },
+      el('p', {}, el('strong', {}, 'What this tool can do')), el('ul', {}, b.can.map((x) => el('li', {}, x))),
+      el('p', {}, el('strong', {}, 'What was checked')), el('ul', {}, b.tested.map((x) => el('li', {}, x))),
+      el('p', {}, b.made),
+      b.if_approved ? el('p', {}, el('strong', {}, 'If you approve: '), b.if_approved) : null));
     parts.push(el('h3', {}, 'What it asks for' + (r.permission_diff && r.permission_diff.against ? ' (compared with ' + r.permission_diff.against + ')' : ' (no active version to compare with)')));
     parts.push(el('div', { class: 'card' }, diffRows(r.permission_diff)));
     if (r.description) parts.push(el('p', {}, r.description_scan && r.description_scan.suspected ? el('span', { class: 'badge flag' }, 'flagged') : null, ' ', r.description));

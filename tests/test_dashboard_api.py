@@ -244,6 +244,17 @@ def test_an_approval_request_shows_the_permission_diff(tmp_path, registry, setti
     assert "pypi.org" in one["text"] and client.get("/api/approvals/99").status_code == 404
 
 
+def test_an_approval_request_has_a_plain_brief(tmp_path, registry, settings) -> None:
+    submit(settings, registry, name="net_tool", permissions=NETWORK)
+    _, client, _ = make_dashboard(tmp_path, registry)
+    brief = client.get("/api/approvals/1").json()["brief"]
+    assert "Connect to: pypi.org" in brief["can"] and "No secrets asked for" in brief["can"]
+    assert "Second sandbox: not checked" in brief["tested"]
+    assert brief["if_approved"].startswith("net_tool@")
+    client.post("/api/approvals/1", json={"decision": "deny", "reason": "too broad"})
+    assert client.get("/api/approvals/1").json()["brief"]["if_approved"] is None
+
+
 def test_approving_activates_the_version_and_writes_the_ledger(tmp_path, registry, settings) -> None:
     submit(settings, registry, name="net_tool", permissions=NETWORK)
     _, client, ledgers = make_dashboard(tmp_path, registry)

@@ -281,6 +281,51 @@ def second_opinion(settings: Settings, record: VersionRecord) -> dict[str, Any] 
     }
 
 
+def approval_brief(settings: Settings, registry: Registry, approval: Any) -> dict[str, Any] | None:
+    """A plain-language summary of one request for the person deciding it. It reads only, and grants nothing."""
+    record = registry.get_version(approval.version_id)
+    if record is None:
+        return None
+    wanted = _permissions(record)
+    perms = record.manifest.get("permissions")
+    can = [
+        "Connect to: " + ", ".join(wanted["network"])
+        if wanted.get("network")
+        else "No network access asked for",
+        "Use these secrets: " + ", ".join(wanted["secrets"])
+        if wanted.get("secrets")
+        else "No secrets asked for",
+    ]
+    if wanted.get("programs"):
+        can.append("Operate these programs: " + ", ".join(wanted["programs"]))
+    if isinstance(perms, dict) and perms.get("inputs") is True:
+        can.append("Read files that a call passes to it")
+    if wanted["browser"]:
+        can.append("Drive a web browser")
+
+    gates = report_from_registry(registry, record).gates
+    passed = [g.id for g in gates if g.status == "passed"]
+    tested = ["Passed: " + (", ".join(passed) or "no gates")]
+    tested += [f"{g.id} {g.name}: {g.status}" for g in gates if g.status != "passed"]
+    second = second_opinion(settings, record)
+    tested.append(
+        f"Second sandbox ({second['provider']}): {second['status']}"
+        if second
+        else "Second sandbox: not checked"
+    )
+
+    made = "Made by " + clean_text(record.created_by, 80)
+    made += (
+        f", based on version {record.parent_version}" if record.parent_version else ", with no parent version"
+    )
+    outcome = None
+    if approval.status == "pending":
+        active = registry.active_version(record.name)
+        replacing = f", replacing {active.label}" if active and active.id != record.id else ""
+        outcome = f"{record.label} becomes the active version{replacing}, with the access listed here."
+    return {"can": can, "tested": tested, "made": made, "if_approved": outcome}
+
+
 def version_detail(registry: Registry, record: VersionRecord) -> dict[str, Any]:
     report = report_from_registry(registry, record)
     gates = [

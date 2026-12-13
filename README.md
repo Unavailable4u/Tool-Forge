@@ -131,12 +131,13 @@ TOOLFORGE_REMOTE_BACKUP_PROVIDER=boxlite     # asked only when the first could n
 On 13 December 2026, `csv_summary@1.0.4` was checked this way: Sandcovery agreed, and with Sandcovery made unreachable on purpose (a
 simulated outage) BoxLite Cloud took over and agreed.
 
-`forge_discover` searches the Wellknown index for existing tools before a new one is built. Listings are third-party text and are never run.
+`forge_discover` searches the Wellknown index for existing tools before a new one is built. Listings are third-party text and are never run. It has been run with a real Wellknown key and returned results from the live index.
 
 ## The operator dashboard
 
 `toolforge dashboard` serves a local web page (http://127.0.0.1:8787/) where you read the registry, the gates and the Blast Radius report, see the
 permission diff of an approval request, and approve, deny, promote, quarantine, release or roll back with the same refusals as the command line.
+Each approval request opens with a plain-language brief: what the tool can do, what was checked, who made it and what approving changes.
 It is a separate process from `toolforge serve`; an agent has no route to it. Name the people who may use it with `toolforge operators add alice --role viewer`
 (or `--role admin`): a viewer can read every page and decide nothing, each token can be revoked with `toolforge operators revoke`, and the name goes into the
 history of what the operator did. A command-line action records the operating system user instead, which is a label and not proof. See
