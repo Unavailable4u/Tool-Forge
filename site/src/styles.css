@@ -589,33 +589,44 @@ strong {
   border-top: 0;
 }
 
+/* The highlight that walks down the sheet is a layer that fades: opacity costs no repaint, animating the row's background would. */
 .step {
+  position: relative;
+  isolation: isolate;
+}
+
+.step::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--band);
+  box-shadow: inset 6px 0 0 var(--accent);
+  opacity: 0;
   animation: step-glow 8s ease-in-out infinite;
 }
 
-.step-2 {
+.step-2::before {
   animation-delay: 2s;
 }
 
-.step-3 {
+.step-3::before {
   animation-delay: 4s;
 }
 
-.step-4 {
+.step-4::before {
   animation-delay: 6s;
 }
 
 @keyframes step-glow {
   0%,
   22% {
-    background: var(--band);
-    box-shadow: inset 6px 0 0 var(--accent);
+    opacity: 1;
   }
 
   30%,
   100% {
-    background: transparent;
-    box-shadow: inset 0 0 0 var(--accent);
+    opacity: 0;
   }
 }
 
@@ -1438,7 +1449,7 @@ pre code,
     transition: none !important;
   }
 
-  .step {
+  .step::before {
     animation: none;
   }
 }

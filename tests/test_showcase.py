@@ -261,3 +261,32 @@ def test_a_normal_dashboard_says_there_is_no_demo(tmp_path: Path) -> None:
         _, client, _ = make_dashboard(tmp_path, registry)
         res = client.get("/demo/config")
     assert res.status_code == 204 and res.content == b""
+
+
+def test_a_second_visit_downloads_no_file_again(showcase: Showcase) -> None:
+    client = client_for(showcase)
+    for path in ("/", "/dashboard", "/static/app.js", "/assets/favicon.svg"):
+        first = client.get(path)
+        assert first.headers["cache-control"] == "no-cache", path
+        again = client.get(path, headers={"If-None-Match": first.headers["etag"]})
+        assert again.status_code == 304 and again.content == b"", path
+        assert client.get(path, headers={"If-None-Match": 'W/"old"'}).content == first.content, path
+    font = client.get("/static/besley.woff2")
+    assert (
+        font.headers["cache-control"] == "public, max-age=604800" and "content-encoding" not in font.headers
+    )
+
+
+def test_text_is_compressed_for_a_browser_that_asks_and_api_answers_are_never_kept(
+    showcase: Showcase,
+) -> None:
+    client = client_for(showcase)
+    packed = client.get("/static/app.js", headers={"Accept-Encoding": "gzip"})
+    plain = client.get("/static/app.js", headers={"Accept-Encoding": "identity"})
+    assert packed.headers["content-encoding"] == "gzip" and "content-encoding" not in plain.headers
+    assert int(packed.headers["content-length"]) < int(plain.headers["content-length"]) / 2
+    assert packed.content == plain.content  # the client unpacks it
+    assert packed.headers["vary"] == "Accept-Encoding"
+    api = client.get("/api/meta", headers={**demo_headers(client), "Accept-Encoding": "gzip"})
+    assert api.headers["cache-control"] == "no-store" and "etag" not in api.headers
+    assert client.get("/demo/config").headers["cache-control"] == "no-store"

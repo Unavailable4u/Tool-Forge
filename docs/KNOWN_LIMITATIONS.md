@@ -22,5 +22,5 @@ reads this file, so the format is fixed (a test enforces it).
 <!-- images-pin:start (written by `toolforge images pin`; tests/test_image_pins.py checks it against images/digests.json) -->
 * **Container images are pinned by tag, not by digest.** `images/digests.json` lists all 4 base images as unpinned (`python:3.12-slim`, `python:3.12-slim-bookworm`, `tecnativa/docker-socket-proxy:latest`, `ubuntu:24.04`), so a rebuild can pick up a newer base image. `toolforge images pin` resolves the digests once, needs Docker and the network, and its result is committed.
 <!-- images-pin:end -->
-* **Doctor cleans containers only.** `toolforge doctor --clean` removes leftover sandbox containers but not networks or temporary directories.
+* **Doctor leaves temporary directories.** `toolforge doctor --clean` removes leftover sandbox containers and idle networks, but no temporary directory.
 * **Windows needs WSL2.** File modes, the harness and the sandbox assume Linux. Behaviour on Windows outside WSL2 has not been measured.

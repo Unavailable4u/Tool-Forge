@@ -69,7 +69,20 @@
 
   // ---- API -----------------------------------------------------------------------------------------------------------------
   class ApiError extends Error { constructor(info, status) { super(info && info.message || 'request failed'); this.info = info || {}; this.status = status; } }
-  async function api(path, opts) {
+  // The showcase serves recorded data, so an answer does not change while the page is open. A plain read is kept for a few minutes,
+  // and two parts of a page that ask for the same thing share one request. A normal dashboard keeps nothing: its data is live.
+  const KEEP_MS = 5 * 60 * 1000;
+  const recorded = new Map();
+  function api(path, opts) {
+    if (!demo || opts) return request(path, opts);
+    const kept = recorded.get(path);
+    if (kept && Date.now() - kept.at < KEEP_MS) return kept.answer;
+    const answer = request(path);
+    recorded.set(path, { at: Date.now(), answer });
+    answer.catch(() => recorded.delete(path));
+    return answer;
+  }
+  async function request(path, opts) {
     const o = opts || {};
     const headers = { Accept: o.text ? 'text/html' : 'application/json' };
     if (token) headers.Authorization = 'Bearer ' + token;
@@ -79,7 +92,7 @@
     if (res.status === 401 && demo && !o.again) {
       // A restarted showcase makes a new token. Ask once, then repeat the request.
       const fresh = await demoToken();
-      if (fresh && fresh !== token) { token = fresh; return api(path, Object.assign({}, o, { again: true })); }
+      if (fresh && fresh !== token) { token = fresh; recorded.clear(); return request(path, Object.assign({}, o, { again: true })); }
     }
     if (res.status === 401) { askToken(); throw new ApiError({ code: 'unauthorized', message: 'a token is needed' }, 401); }
     if (o.stream && res.ok) return res;

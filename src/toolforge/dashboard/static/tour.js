@@ -210,12 +210,25 @@
     go(0);
   }
 
+  // On the showcase `get` keeps what it has read (app.js), so asking now for what the later steps show means Next does not wait.
+  // A normal dashboard keeps nothing, and is not asked twice.
+  function readAhead(get, version, approval) {
+    const paths = ['/meta', '/second-opinions'];
+    if (version) {
+      const base = '/versions/' + enc(version.name) + '/' + enc(version.version);
+      paths.push(base, base + '/report');
+    }
+    if (approval) paths.push('/approvals/' + enc(approval.id));
+    for (const path of paths) get(path).catch(() => {}); // a step that fails says so when it is shown
+  }
+
   // `get` reads one /api path and returns its JSON; `isDemo` says whether this is the public showcase.
   async function start({ get, isDemo, opener }) {
     if (running) running.close();
     if (opener) opener.disabled = true;
     try {
       const [version, approval] = await Promise.all([pickVersion(get), pickApproval(get)]);
+      if (isDemo()) readAhead(get, version, approval);
       open(buildSteps(version, approval, isDemo()), opener);
     } finally {
       if (opener) opener.disabled = false;

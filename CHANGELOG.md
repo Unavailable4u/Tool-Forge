@@ -7,6 +7,16 @@ All notable changes are listed here, newest first. The version is in `pyproject.
 
 The first release that can commit measurements. Nothing is committed yet: a figure is accepted only with the run that produced it.
 
+### Faster public demo, and green workflows
+
+* The demo compresses what it sends and lets the browser keep files (an ETag for pages, scripts and data; fonts for a week), so a second visit
+  downloads almost nothing. The operator dashboard's own `no-store` headers are unchanged.
+* On the demo the dashboard keeps the recorded answers it has read, and the guided tour reads ahead, so moving through it does not wait.
+* The looping animations no longer repaint the page, and the dashboard's blur and blend effects are gone.
+* `toolforge doctor --clean` also removes MiniLocker's two networks when nothing is attached to them.
+* CI no longer fails on those networks, or on stopping a compose stack that was never started. The Pages workflow builds the site and skips
+  publishing, with a warning, until Pages is switched on.
+
 ### Guided tour inside the dashboard
 
 * **Show me around** walks the real pages: the registry, one version's gates and second opinion, the Partners page, the approval brief and the

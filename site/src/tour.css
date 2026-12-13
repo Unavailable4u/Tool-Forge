@@ -246,7 +246,7 @@
   stroke: var(--fg);
   stroke-width: 2;
   transform: translate(70px, 85px);
-  transition: transform 0.6s ease-in-out;
+  transition: transform 0.3s ease-out;
 }
 
 .ts-token.is-fail {

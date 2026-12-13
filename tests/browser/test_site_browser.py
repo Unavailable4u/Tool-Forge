@@ -198,9 +198,15 @@ def test_the_copy_button_copies_the_commands(new_page: Any) -> None:
 
 def test_motion_stops_when_the_visitor_asks_for_less(new_page: Any) -> None:
     moving = new_page(reduced_motion="no-preference")
-    assert moving.evaluate("getComputedStyle(document.querySelector('.step-1')).animationName") != "none"
+    assert (
+        moving.evaluate("getComputedStyle(document.querySelector('.step-1'), '::before').animationName")
+        != "none"
+    )
     calm = new_page(reduced_motion="reduce")
-    assert calm.evaluate("getComputedStyle(document.querySelector('.step-1')).animationName") == "none"
+    assert (
+        calm.evaluate("getComputedStyle(document.querySelector('.step-1'), '::before').animationName")
+        == "none"
+    )
     assert calm.evaluate("getComputedStyle(document.documentElement).scrollBehavior") == "auto"
 
 

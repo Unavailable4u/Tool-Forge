@@ -100,9 +100,9 @@ body {
 }
 
 /* faint paper grain, as on the Next Inc. site: static, no animation, no request (the SVG is inline and img-src allows data:) */
-body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.5; mix-blend-mode: multiply;
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.5;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .3  0 0 0 0 .22  0 0 0 .07 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
-[data-theme="midnight"] body::before { mix-blend-mode: screen; opacity: 0.6;
+[data-theme="midnight"] body::before { opacity: 0.6;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .95  0 0 0 0 .85  0 0 0 .06 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>"); }
 
 ::selection { background: var(--brand); color: var(--on-accent); }
@@ -110,7 +110,7 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-even
 a { color: inherit; }
 
 /* ---- masthead ----------------------------------------------------------------------------------------------------------- */
-.header { position: sticky; top: 0; z-index: 100; background: color-mix(in srgb, var(--raised) 86%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--rule); }
+.header { position: sticky; top: 0; z-index: 100; background: color-mix(in srgb, var(--raised) 96%, transparent); border-bottom: 1px solid var(--rule); }
 .header-inner { display: flex; justify-content: space-between; align-items: center; gap: 1rem 2rem; max-width: 1280px; margin: 0 auto; padding: 0 1.75rem; min-height: 4.4rem; }
 .header-left { display: flex; align-items: center; gap: 0.5rem 2.5rem; flex-wrap: wrap; min-width: 0; }
 .logo { display: flex; align-items: center; gap: 0.65rem; margin: 0; color: var(--ink); }
@@ -183,9 +183,11 @@ a:hover { color: var(--accent-ink); }
 .stage.lit.t-warn { background: var(--warn-wash); border-color: var(--warn-fill); } .stage.lit.t-warn b { color: var(--warn); }
 .stage.lit.t-ok { background: var(--ok-wash); border-color: color-mix(in srgb, var(--ok) 55%, transparent); } .stage.lit.t-ok b { color: var(--ok); }
 .stage.lit.t-bad { background: var(--bad-wash); border-color: color-mix(in srgb, var(--bad) 45%, transparent); } .stage.lit.t-bad b { color: var(--bad); }
-.flow-link { flex: 0 0 2rem; height: 3px; background: repeating-linear-gradient(90deg, var(--work) 0 6px, transparent 6px 12px); background-size: 12px 3px; animation: feed 0.9s linear infinite; opacity: 0.75; }
+.flow-link { position: relative; overflow: hidden; flex: 0 0 2rem; height: 3px; opacity: 0.75; }
+/* The dashes move by transform, which the compositor does alone; moving the background would repaint every frame. */
+.flow-link::before { content: ""; position: absolute; inset: 0 0 0 -12px; background: repeating-linear-gradient(90deg, var(--work) 0 6px, transparent 6px 12px); background-size: 12px 3px; animation: feed 0.9s linear infinite; }
 .set-aside .stage + .stage { margin-left: 0.6rem; }
-@keyframes feed { to { background-position: 12px 0; } }
+@keyframes feed { to { transform: translateX(12px); } }
 
 /* one square per result: the whole run at a glance, each also named in words below */
 .tape { display: flex; flex-wrap: wrap; gap: 5px; margin: 0.2rem 0 1.1rem; padding: 0; list-style: none; }

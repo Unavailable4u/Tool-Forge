@@ -51,6 +51,7 @@ from toolforge.netguard import is_loopback, token_text
 from toolforge.operators import VIEWER, OperatorStore, now_iso
 from toolforge.partners.wellknown import WellknownClient
 from toolforge.registry.backup import DB_NAME
+from toolforge.showcase.delivery import shaped
 from toolforge.showcase.second_opinion import (
     COOLDOWN_S,
     DAILY_CAP,
@@ -269,6 +270,9 @@ class ShowcaseApp:
                 await send({"type": "websocket.close", "code": 1008})
             return
         path, method = scope.get("path", ""), scope.get("method", "")
+        if method == "GET" and path != "/healthz" and not path.startswith("/demo/"):
+            is_file = not (path == "/api" or path.startswith("/api/"))
+            send = shaped(send, scope.get("headers") or [], is_file=is_file)
         if path == "/healthz":
             await _send(
                 send,

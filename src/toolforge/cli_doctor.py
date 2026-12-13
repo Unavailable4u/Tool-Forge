@@ -5,7 +5,8 @@ containers (`--clean` removes them) each have one.
 A check returns a `CheckResult`; one marked `required` that fails makes the exit code 1, an optional one that fails is shown as a
 warning. A check that raises is reported as failed, never as a traceback.
 
-Doctor only reads, except for `--clean`, which removes containers labelled `minilocker=sandbox` that are older than 10 minutes.
+Doctor only reads, except for `--clean`, which removes containers labelled `minilocker=sandbox` that are older than 10 minutes, and
+MiniLocker's networks when nothing is attached to them.
 It never starts a container and never pulls an image. Proven by `tests/test_cli_doctor.py`, which uses a faked Docker client, and, for
 the image pin check, by `tests/test_doctor_image_pins.py`.
 """
@@ -27,6 +28,7 @@ from toolforge import textsafety
 from toolforge.config import RUNTIME_IMAGE, Settings, load_settings
 from toolforge.errors import SandboxUnavailable, ToolForgeError
 from toolforge.sandbox import _ml_path
+from toolforge.sandbox.networks import remove_idle_networks
 
 Status = Literal["ok", "warn", "fail", "skip"]
 
@@ -279,6 +281,17 @@ def _mark_lost(env: DoctorEnv, orphans: list[Any]) -> None:
 
 
 def check_leftovers(env: DoctorEnv) -> CheckResult:
+    result = _check_containers(env)
+    if not env.clean or result.status != "ok":
+        return result
+    removed = remove_idle_networks(env.client())
+    if not removed:
+        return result
+    note = f"removed {len(removed)} idle network(s): {', '.join(sorted(removed))}"
+    return replace(result, message=f"{result.message}; {note}")
+
+
+def _check_containers(env: DoctorEnv) -> CheckResult:
     try:
         client = env.client()
     except SandboxUnavailable:
