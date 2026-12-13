@@ -118,6 +118,7 @@ CHOICES: dict[str, tuple[str, ...]] = {
 #: The agent's meta-tools (`toolforge.server.tools.META_TOOLS`). A transcript call to any other name is dropped.
 META_TOOLS = (
     "forge_find",
+    "forge_discover",
     "forge_describe",
     "forge_run",
     "forge_submit",

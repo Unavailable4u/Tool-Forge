@@ -228,7 +228,9 @@ def test_the_workflow_prompt_refuses_to_name_a_tool_that_is_not_in_the_table() -
 
 @pytest.mark.parametrize("meta", META_TOOLS, ids=lambda m: m.name)
 def test_the_help_prompt_describes_each_tool_from_the_table(env: Env, tmp_path: Path, meta) -> None:
-    environment = make_env(tmp_path / "all", expose_resources=True, chain_enabled=True)
+    environment = make_env(
+        tmp_path / "all", expose_resources=True, chain_enabled=True, wellknown_enabled=True
+    )
     try:
         text = prompt(environment, "forge_tool_help", {"name": meta.name})
     finally:

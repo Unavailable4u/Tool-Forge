@@ -36,7 +36,7 @@ READ_ONLY = {
 
 @pytest.fixture
 def env(tmp_path: Path) -> Env:
-    environment = make_env(tmp_path, chain_enabled=True)
+    environment = make_env(tmp_path, chain_enabled=True, wellknown_enabled=True)
     yield environment
     environment.registry.close()
 
@@ -76,6 +76,7 @@ def test_the_read_only_tools_are_the_ones_that_change_nothing() -> None:
 
 def test_only_tools_that_can_reach_a_host_are_open_world() -> None:
     assert {m.name for m in META_TOOLS if m.open_world} == {
+        "forge_discover",  # sends the query to the Wellknown index
         "forge_run",
         "forge_submit",
         "forge_build",

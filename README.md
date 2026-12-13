@@ -86,6 +86,7 @@ active tools in one call.
 | Tool | Input | Returns |
 | --- | --- | --- |
 | `forge_find` | `query: str`, `limit: int = 5` | ranked active tools with `confidence`, a one-line `why`, `uses`, `success_rate` (or null) and permissions |
+| `forge_discover` | `query: str`, `limit: int = 5` | third-party listings (`name`, `kind`, `description`, `url`, `score`) with a `status` that says whether the index answered |
 | `forge_describe` | `name: str`, `version: str | null` | the sanitised manifest, a typed call `signature`, examples, status, lineage and gate summaries |
 | `forge_run` | `name: str`, `args: object`, `files: object | null`, `session_id: str | null` | the call result: `ok`, the fenced `output` or `error`, `stdout`, `stderr`, `flags`; for a session tool also `session_id`, `step` |
 | `forge_submit` | `package: {manifest, files}` | the verification report: status, gates with summaries and hints, `next_action` |

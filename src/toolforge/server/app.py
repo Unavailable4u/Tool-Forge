@@ -50,6 +50,7 @@ from toolforge.errors import (
     ToolForgeError,
 )
 from toolforge.netguard import NetGuard, is_loopback, token_text
+from toolforge.partners.wellknown import WellknownClient
 from toolforge.registry import Registry
 from toolforge.server import fences, schemas
 from toolforge.server.direct import DirectCatalog, watch
@@ -78,6 +79,10 @@ INSTRUCTIONS = (
 CHAIN_INSTRUCTIONS = (
     " forge_chain runs a short fixed list of active tools in order in one call; a step can use an earlier step's output with "
     '{"$ref": "<step id>.output.<key>"}.'
+)
+DISCOVER_INSTRUCTIONS = (
+    " When forge_find has no confident match, forge_discover asks the Wellknown index what public MCP servers or agents exist; "
+    "its listings are third-party text and are never run."
 )
 # Failures of the machine ToolForge runs on. The caller can do nothing about them and their text must not be forwarded.
 _SERVER_SIDE = (SandboxUnavailable, SandboxError, LedgerError, ConfigError)
@@ -227,6 +232,9 @@ def _handlers(service: ToolService) -> dict[str, Callable[..., Any]]:
     async def forge_find(query: str, limit: int = 5) -> types.CallToolResult:
         return reply(await blocking("forge_find", lambda: service.find(query, limit)))
 
+    async def forge_discover(query: str, limit: int = 5) -> types.CallToolResult:
+        return reply(await blocking("forge_discover", lambda: service.discover(query, limit)))
+
     async def forge_describe(name: str, version: str | None = None) -> types.CallToolResult:
         return reply(await blocking("forge_describe", lambda: service.describe(name, version)))
 
@@ -294,6 +302,7 @@ def _handlers(service: ToolService) -> dict[str, Callable[..., Any]]:
         fn.__name__: fn
         for fn in (
             forge_find,
+            forge_discover,
             forge_describe,
             forge_run,
             forge_submit,
@@ -356,6 +365,7 @@ def build_server(
     runtime_probe: Callable[[str], dict[str, Any] | None] | None = None,
     builder: Builder | None = None,
     repairer: Repairer | None = None,
+    discovery: WellknownClient | None = None,
     watch_interval_s: float = WATCH_INTERVAL_S,
 ) -> ForgeApp:
     """Assemble the server. Every collaborator can be passed in (tests do, to avoid Docker and MiniLocker); the defaults are real.
@@ -394,6 +404,9 @@ def build_server(
         builder=builder,
         repairer=repairer,
         chains=ChainRunner(settings, registry, tool_runner, ledger_factory=factory),
+        discovery=discovery
+        if discovery is not None
+        else (WellknownClient.from_settings(settings) if settings.wellknown_enabled else None),
     )
 
     catalog = DirectCatalog(registry) if settings.expose_direct else None
@@ -416,7 +429,9 @@ def build_server(
     options: dict[str, Any] = {"subscriptions": bus} if bus is not None else {}
     server = ForgeServer(
         "toolforge",
-        instructions=INSTRUCTIONS + (CHAIN_INSTRUCTIONS if settings.chain_enabled else ""),
+        instructions=INSTRUCTIONS
+        + (CHAIN_INSTRUCTIONS if settings.chain_enabled else "")
+        + (DISCOVER_INSTRUCTIONS if settings.wellknown_enabled else ""),
         version=__version__,
         lifespan=lifespan,
         **options,

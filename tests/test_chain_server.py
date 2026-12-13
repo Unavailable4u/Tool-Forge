@@ -100,10 +100,10 @@ def nonces(text: str) -> set[str]:
 def test_forge_chain_is_in_the_table_but_the_server_does_not_offer_it_while_chains_are_off(
     served_off: Served,
 ) -> None:
-    assert [m.name for m in META_TOOLS][-1] == "forge_chain" and "forge_chain" in OPTIONAL_TOOLS
+    assert "forge_chain" in [m.name for m in META_TOOLS] and "forge_chain" in OPTIONAL_TOOLS
     listed = served_off.names()
     assert "forge_chain" not in listed
-    assert listed == [m.name for m in META_TOOLS if m.name != "forge_chain"]
+    assert listed == [m.name for m in META_TOOLS if m.name not in OPTIONAL_TOOLS]
     assert listed == [m.name for m in enabled_tools(Settings(chain_enabled=False))]
     assert served_off.call(
         "forge_chain", {"steps": [step("a", "producer")]}
@@ -123,7 +123,7 @@ def test_the_service_says_clearly_that_chains_are_disabled(served_off: Served) -
 
 def test_the_tool_is_listed_last_when_enabled_and_runs_things_so_it_is_not_read_only(served: Served) -> None:
     listed = served.session(lambda client: client.list_tools()).tools
-    assert [t.name for t in listed] == [m.name for m in META_TOOLS]
+    assert [t.name for t in listed] == [m.name for m in enabled_tools(Settings(chain_enabled=True))]
     tool = listed[-1]
     assert tool.name == "forge_chain" and len(tool.description) > 150
     assert tool.annotations is not None
@@ -135,7 +135,7 @@ def test_the_tool_is_listed_last_when_enabled_and_runs_things_so_it_is_not_read_
 def test_enabled_tools_follows_the_setting() -> None:
     assert "forge_chain" in [t.name for t in enabled_tools(Settings(chain_enabled=True))]
     assert [t.name for t in enabled_tools(Settings(chain_enabled=False))] == [
-        t.name for t in META_TOOLS if t.name != "forge_chain"
+        t.name for t in META_TOOLS if t.name not in OPTIONAL_TOOLS
     ]
 
 

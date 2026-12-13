@@ -102,6 +102,14 @@ class Settings(BaseSettings):
     chain_max_steps: int = Field(5, ge=1, le=8)
     chain_total_seconds: int = Field(60, ge=1, le=600)
 
+    # Partner discovery (docs/PARTNERS.md): `forge_discover` asks the Wellknown agent index which MCP servers, agents and skills already
+    # exist for a need. Off by default: when false the tool is not offered and nothing leaves this machine. `wellknown_base_url` is the full
+    # URL of the index's search endpoint, copied from its documentation (https, or loopback for a local stand-in).
+    wellknown_enabled: bool = False
+    wellknown_base_url: str = ""
+    wellknown_api_key: SecretStr | None = None
+    wellknown_timeout_s: int = Field(8, ge=1, le=60)
+
     # Network listeners; a token is required on any non-loopback host
     server_host: str = "127.0.0.1"
     server_port: int = Field(8765, ge=1, le=65535)
