@@ -26,7 +26,7 @@ from toolforge.registry import CallRow, Registry, lifecycle
 from toolforge.registry.db import VersionRecord
 from toolforge.report import blast_radius
 from toolforge.server.fences import clean_json, clean_text, description_flags
-from toolforge.services import approvals, demand, operator_actions
+from toolforge.services import approvals, corroborate, demand, operator_actions
 from toolforge.textsafety import sanitize
 from toolforge.verify.pipeline import GATE_INFO, report_from_registry
 
@@ -264,6 +264,20 @@ def call_detail(row: CallRow) -> dict[str, Any]:
         **view,
         "phases": [{"name": name, "ms": ms} for name, ms in phases.items()],
         "unattributed_ms": max(0, row.total_ms - listed),
+    }
+
+
+def second_opinion(settings: Settings, record: VersionRecord) -> dict[str, Any] | None:
+    """The last `toolforge corroborate` result for this version, cleaned for display, or None."""
+    saved = corroborate.load(settings, record.label)
+    if saved is None:
+        return None
+    return {
+        "provider": clean_text(str(saved.get("provider", "")), 40),
+        "status": saved["status"],
+        "summary": clean_text(str(saved.get("summary", "")), 300),
+        "hints": [clean_text(str(h), 300) for h in list(saved.get("hints") or [])[:5]],
+        "checked_at": clean_text(str(saved.get("checked_at", "")), 40),
     }
 
 

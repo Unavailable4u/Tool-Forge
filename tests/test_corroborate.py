@@ -128,6 +128,46 @@ def test_an_unreachable_provider_is_skipped(settings, registry) -> None:
     assert result.status == service.SKIPPED
 
 
+def test_the_backup_answers_when_the_first_provider_cannot(settings, registry, second) -> None:
+    record = store(registry, ToolPackage.from_dir(EXAMPLES / "word_count"))
+    result = service.corroborate(
+        settings, registry, record.label, RemoteRunner(Dead()), provider="dead", backup=("spare", second)
+    )  # type: ignore[arg-type]
+    assert result.status == service.AGREED and result.provider == "spare"
+    assert result.hints[0].startswith("dead was tried first")
+
+
+def test_the_backup_cannot_overrule_a_disagreement(settings, registry, second) -> None:
+    record = store(registry, valid_package(tests=BROKEN_TESTS))
+    backup = RemoteRunner(NoNetworkUnknown())  # type: ignore[arg-type]
+    result = service.corroborate(
+        settings, registry, record.label, second, provider="first", backup=("spare", backup)
+    )
+    assert result.status == service.DISAGREED and result.provider == "first"
+    assert not any("tried first" in hint for hint in result.hints)
+
+
+def test_when_both_providers_fail_nothing_was_checked(settings, registry) -> None:
+    record = store(registry, ToolPackage.from_dir(EXAMPLES / "word_count"))
+    result = service.corroborate(
+        settings,
+        registry,
+        record.label,
+        RemoteRunner(Dead()),  # type: ignore[arg-type]
+        provider="dead",
+        backup=("spare", RemoteRunner(Dead())),  # type: ignore[arg-type]
+    )
+    assert result.status == service.SKIPPED and result.provider == "spare"
+
+
+def test_the_backup_factory(monkeypatch) -> None:
+    monkeypatch.setitem(factory.BACKENDS, "demo", lambda settings: NoNetworkUnknown())
+    assert factory.make_backup_runner(Settings()) is None
+    assert factory.make_backup_runner(Settings(remote_provider="demo", remote_backup_provider="Demo")) is None
+    built = factory.make_backup_runner(Settings(remote_backup_provider="Demo"))
+    assert built is not None and built[0] == "demo"
+
+
 def test_it_never_changes_the_tool(settings, registry, second) -> None:
     record = store(registry, valid_package(tests=BROKEN_TESTS))
     before = registry.find_version(record.name, record.version)

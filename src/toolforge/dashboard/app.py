@@ -304,7 +304,8 @@ def build_dashboard(
 
     @read.get("/versions/{name}/{version}")
     def version(name: str, version: str) -> dict[str, Any]:
-        return views.version_detail(reg, need_version(name, version))
+        record = need_version(name, version)
+        return {**views.version_detail(reg, record), "second_opinion": views.second_opinion(settings, record)}
 
     @read.get("/versions/{name}/{version}/calls")
     def calls(name: str, version: str, limit: int | None = None, before: int | None = None) -> dict[str, Any]:

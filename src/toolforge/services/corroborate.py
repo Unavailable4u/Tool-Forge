@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -86,7 +86,26 @@ def package_of(registry: Registry, record: VersionRecord) -> tuple[ToolPackage, 
 
 
 def corroborate(
-    settings: Settings, registry: Registry, ref: str, runner: SandboxRunner | None, *, provider: str
+    settings: Settings,
+    registry: Registry,
+    ref: str,
+    runner: SandboxRunner | None,
+    *,
+    provider: str,
+    backup: tuple[str, SandboxRunner] | None = None,
+) -> Corroboration:
+    """Ask `provider`; ask the backup only if nothing was checked. An `agreed` or `disagreed` answer is final."""
+    first = _attempt(settings, registry, ref, runner, provider)
+    if first.status != SKIPPED or backup is None:
+        return first
+    name, backup_runner = backup
+    second = _attempt(settings, registry, ref, backup_runner, name)
+    note = f"{provider} was tried first and did not check it: {first.summary}"
+    return replace(second, hints=[note, *second.hints])
+
+
+def _attempt(
+    settings: Settings, registry: Registry, ref: str, runner: SandboxRunner | None, provider: str
 ) -> Corroboration:
     record = resolve(registry, ref)
     if runner is None:

@@ -116,6 +116,23 @@ poisoned file steering an agent into submitting a credential stealer that is rej
 the shot list and the fallbacks are in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). The recording committed in `demo/recordings/main/` says which
 sandbox produced it.
 
+## Second opinion and discovery
+
+Both are optional and off until configured ([docs/PARTNERS.md](docs/PARTNERS.md)).
+
+`toolforge corroborate <name>@<version>` runs a registered tool's own tests again in a remote sandbox with networking off. The result is
+`agreed`, `disagreed` or `skipped` (nothing was checked), shows on the tool's dashboard page, and never changes the tool's status.
+
+```
+TOOLFORGE_REMOTE_PROVIDER=sandcovery
+TOOLFORGE_REMOTE_BACKUP_PROVIDER=boxlite     # asked only when the first could not run the check
+```
+
+On 13 December 2026, `csv_summary@1.0.4` was checked this way: Sandcovery agreed, and with Sandcovery made unreachable on purpose (a
+simulated outage) BoxLite Cloud took over and agreed.
+
+`forge_discover` searches the Wellknown index for existing tools before a new one is built. Listings are third-party text and are never run.
+
 ## The operator dashboard
 
 `toolforge dashboard` serves a local web page (http://127.0.0.1:8787/) where you read the registry, the gates and the Blast Radius report, see the

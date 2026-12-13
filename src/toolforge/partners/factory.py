@@ -58,3 +58,12 @@ def make_remote_runner(settings: Settings) -> RemoteRunner | None:
             hint=f"known providers: {known}; or leave TOOLFORGE_REMOTE_PROVIDER empty",
         )
     return RemoteRunner(build(settings))
+
+
+def make_backup_runner(settings: Settings) -> tuple[str, RemoteRunner] | None:
+    """The backup provider's name and runner, or None when there is none or it is the same as the first one."""
+    name = settings.remote_backup_provider.strip().lower()
+    if not name or name == settings.remote_provider.strip().lower():
+        return None
+    runner = make_remote_runner(settings.model_copy(update={"remote_provider": name}))
+    return (name, runner) if runner else None

@@ -7,6 +7,16 @@ All are optional and off by default.
 Searches the Wellknown agent index for existing MCP servers, agents and skills before a new tool is built. Listings are third-party text
 and are never run. Settings: `TOOLFORGE_WELLKNOWN_*` in `.env.example`.
 
+## Backup provider
+
+```bash
+export TOOLFORGE_REMOTE_PROVIDER=sandcovery
+export TOOLFORGE_REMOTE_BACKUP_PROVIDER=boxlite   # both API keys must be set
+```
+
+The backup is asked only when the first provider checked nothing (unreachable, refused the run, could not start a box). If the first one
+disagreed, that answer stands. The result names the provider that answered, and a hint records why the first one did not.
+
 ## Sandcovery: `toolforge corroborate`
 
 Re-runs a registered tool's own tests (gate G3, without mutation testing) in a Sandcovery sandbox, apart from the local one.
@@ -29,7 +39,7 @@ Limits:
 
 ## BoxLite Cloud: `toolforge corroborate`
 
-The same second opinion in a BoxLite Cloud box. Only one provider is configured at a time.
+The same second opinion in a BoxLite Cloud box. Use it alone, as below, or as the backup.
 
 ```bash
 export TOOLFORGE_REMOTE_PROVIDER=boxlite

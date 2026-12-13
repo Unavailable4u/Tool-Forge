@@ -210,6 +210,14 @@
     sections.push(el('div', { class: 'card' }, Viz.gateStrip(cells, gateNames(meta), 'Verification gates of ' + v.label, { enter: true })));
     sections.push(table(['gate', 'status', 'what it found'], v.gates.map((g) => [g.id + ' ' + g.name, badge(g.status), [g.summary, g.hints.length ? el('ul', {}, g.hints.map((h) => el('li', {}, h))) : null]])));
 
+    sections.push(el('h3', {}, 'Second opinion'));
+    const so = v.second_opinion;
+    sections.push(so
+      ? el('div', {}, el('p', {}, badge(so.status, so.status === 'agreed' ? 'ok' : so.status === 'disagreed' ? 'bad' : 'warn'), ' ', so.provider + ': ' + so.summary),
+          so.hints.length ? el('ul', {}, so.hints.map((h) => el('li', {}, h))) : null,
+          el('p', { class: 'muted' }, 'checked ', when(so.checked_at), '. Evidence only: it never changes the tool’s status.'))
+      : el('p', { class: 'muted' }, 'Not checked. Run: toolforge corroborate ' + v.label));
+
     sections.push(el('h3', {}, 'Blast Radius'));
     const s = rep.summary;
     sections.push(el('p', {}, rep.stored ? badge(s.status, s.status === 'contained' ? 'ok' : s.status === 'incomplete' ? 'warn' : 'bad') : notMeasured('no report stored'), ' ', s.summary));

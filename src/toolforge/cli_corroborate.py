@@ -10,7 +10,7 @@ import argparse
 import json
 
 from toolforge.config import load_settings
-from toolforge.partners.factory import make_remote_runner
+from toolforge.partners.factory import make_backup_runner, make_remote_runner
 from toolforge.registry import Registry
 from toolforge.services import corroborate as service
 
@@ -20,9 +20,15 @@ EXIT = {service.AGREED: 0, service.DISAGREED: 1, service.SKIPPED: 2}
 def _cmd_corroborate(args: argparse.Namespace) -> int:
     settings = load_settings()
     runner = make_remote_runner(settings)
+    backup = make_backup_runner(settings)
     with Registry.from_settings(settings) as registry:
         result = service.corroborate(
-            settings, registry, args.ref, runner, provider=settings.remote_provider.strip().lower() or "none"
+            settings,
+            registry,
+            args.ref,
+            runner,
+            provider=settings.remote_provider.strip().lower() or "none",
+            backup=backup,
         )
     service.save(settings, result)
     if args.json:
