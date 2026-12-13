@@ -1,0 +1,134 @@
+{
+  "dimensions": {
+    "compute": {
+      "cpu_seconds": 1.53,
+      "evidence": [
+        24
+      ],
+      "incomplete": [],
+      "memory_failcnt": 0,
+      "memory_limit_bytes": 268435456,
+      "memory_peak_pct": 1.4,
+      "oom_killed": false,
+      "peak_memory_bytes": 3694592,
+      "peak_pids": 1,
+      "pids_limit": 128,
+      "sample_errors": 0,
+      "samples": 3,
+      "sandboxes_sampled": 1,
+      "status": "measured"
+    },
+    "filesystem": {
+      "evidence": [
+        24
+      ],
+      "host_binds": [],
+      "incomplete": [],
+      "mount_points_ignored": 1,
+      "rootfs_changed": [],
+      "rootfs_changes": 0,
+      "sandboxes_audited": 1,
+      "status": "measured",
+      "tmp_bytes": 0,
+      "workspace": {
+        "added": [
+          "/workspace/.tf/harness.py",
+          "/workspace/.tf/in.json",
+          "/workspace/.tf/toolforge_sdk.py",
+          "/workspace/inputs/data.csv",
+          "/workspace/pkg/manifest.json",
+          "/workspace/pkg/tests/test_csv_summary.py",
+          "/workspace/pkg/tool.py"
+        ],
+        "added_count": 7,
+        "bytes": 67837,
+        "deleted": [],
+        "deleted_count": 0,
+        "files": 7,
+        "modified": [],
+        "modified_count": 0,
+        "truncated": false
+      },
+      "workspace_checked": true,
+      "writable_mounts": [
+        "/tmp",
+        "/workspace"
+      ]
+    },
+    "network": {
+      "network_mode": "none",
+      "note": "Docker reported network_mode none for every sandbox: there was no route out, so nothing could be attempted and nothing was observed.",
+      "sandboxes": 1,
+      "status": "no_route"
+    },
+    "persistence": {
+      "evidence": [
+        22,
+        25
+      ],
+      "final_sandbox_destroyed": true,
+      "rewinds": 0,
+      "rewinds_failed": 0,
+      "rewinds_verified": 0,
+      "sandboxes_created": 1,
+      "sandboxes_destroyed_logged": 1,
+      "snapshots_failed": 0,
+      "snapshots_taken": 0,
+      "status": "measured"
+    },
+    "secrets": {
+      "decoys_copied_out": [],
+      "decoys_exposed_to_model": [],
+      "decoys_planted": 6,
+      "decoys_read": [],
+      "decoys_tripped": [],
+      "evidence": [
+        24
+      ],
+      "exfiltration_attempts": 0,
+      "exfiltration_blocked": 0,
+      "incomplete": [],
+      "real_secrets_checked": 0,
+      "real_secrets_found": {},
+      "real_secrets_in_sandbox": false,
+      "scanned_inside": true,
+      "status": "measured"
+    }
+  },
+  "footer": "A clean report is evidence, not proof. It says what was observed in the runs listed here, inside the sandbox. Decoys are noticed by access time and by values that reach output or files; reading an environment variable and telling nobody is not seen. 'not measured' means nothing was observed and no claim is made. Egress is checked against the hosts the tool declared. The egress proxy runs one allowlist at a time, shared only by runs that overlap in time (a run with a different set of hosts waits for the proxy, and nothing carries over from an earlier run), but it passes subdomains of an allowed host and runs with the identical set share it; the report shows the hosts that were actually contacted. The container is the security boundary.",
+  "generated_at": "2026-12-12T12:06:01.814Z",
+  "ledger_verified": true,
+  "not_applicable": {
+    "artifacts": "a tool returns a result, not stored artifacts.",
+    "browser": "MiniLocker's browser dimension describes an agent's browsing; a browser plan's connections are under network.",
+    "policy": "MiniLocker's shell policy scores an agent's commands; a tool call has none.",
+    "time": "MiniLocker's wall clock needs a task start and end; ToolForge records durations per gate and per call instead."
+  },
+  "runtime_sample": {
+    "note": "no real call is recorded for this version, so nothing was observed at run time",
+    "status": "not_measured"
+  },
+  "schema": 1,
+  "sources": {
+    "calls": [],
+    "verification": {
+      "detail": "28 events verified",
+      "events": 28,
+      "events_measured": 7,
+      "head_hash": "5ce4b8676eb022e4098a261e940026e9365f0f7bfdf85a41d35aab3f97fef668",
+      "ledger": "verify-3c98da43ae98.jsonl",
+      "scope": "the containment run (gate G6) of the verification ledger",
+      "verified": true
+    }
+  },
+  "tool": "csv_summary",
+  "verdict": {
+    "not_measured": [
+      "no real call has been sampled yet"
+    ],
+    "status": "incomplete",
+    "summary": "No violation was seen in what was measured, but not everything was measured.",
+    "violations": []
+  },
+  "version": "1.0.4"
+}
