@@ -63,6 +63,11 @@ The image holds none, and neither does `render.yaml`. Partner keys are set as en
 needs none of them. The live Wellknown search on the Partners page needs `TOOLFORGE_WELLKNOWN_ENABLED=true` and `TOOLFORGE_WELLKNOWN_BASE_URL`
 (and the key, if the index wants one); without them the box answers that nothing was asked.
 
+The **Run the second opinion** button on the same page appears when `TOOLFORGE_SANDCOVERY_API_KEY` is set; add `TOOLFORGE_BOXLITE_API_KEY` for the
+simulated outage that BoxLite takes over. Each run is billed to those accounts. After a deploy, press the button once as it is and once with the
+outage switch (wait a minute between them), and check that both say `agreed` and name the provider you expect. Visitors share 30 runs in any 24
+hours ([dashboard.md](dashboard.md)).
+
 ## What the image does not have
 
 * No share image for link previews: building one needs an SVG converter, and the image has none, so the page uses a plain share card.

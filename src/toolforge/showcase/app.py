@@ -18,6 +18,10 @@ this process and never leaves it: the reply holds the client's `status`, its `no
 asked, for one caller and for everybody, because the index and its key are shared. Nothing is stored. Behind a proxy every caller can look
 like one address, and then the two limits are the same limit; that is safe, only less fair.
 
+**And one that runs something.** `POST /demo/second-opinion` runs a fixed tool's own tests again at Sandcovery, with BoxLite behind it
+(`second_opinion.py`). It takes only the outage switch, as JSON, from a page of this server: the `Origin` header must be there and name
+the same host as `Host`. `GET` on the same path says whether a run is possible and contacts nobody.
+
 `Host` and `Origin` are checked on every route by the dashboard's `NetGuard`, except `/healthz`, which a hosting platform calls with a
 `Host` of its own choosing and which says only `ok`.
 """
@@ -47,6 +51,12 @@ from toolforge.netguard import is_loopback, token_text
 from toolforge.operators import VIEWER, OperatorStore, now_iso
 from toolforge.partners.wellknown import WellknownClient
 from toolforge.registry.backup import DB_NAME
+from toolforge.showcase.second_opinion import (
+    COOLDOWN_S,
+    DAILY_CAP,
+    DAY_S,
+    LiveSecondOpinion,
+)
 
 DEMO_OPERATOR = "demo-visitor"
 # Everything the dashboard reads besides the database. An allow-list: what is not named here is never published.
@@ -70,6 +80,8 @@ SECURITY_HEADERS = {
 # The page carries the same policy in a <meta> tag; `frame-ancestors` only works as a header.
 SITE_CSP = "default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 WELLKNOWN_PATH = "/demo/wellknown"
+SECOND_OPINION_PATH = "/demo/second-opinion"
+MAX_BODY = 256  # `{"simulate_outage": false}` and some room
 MAX_DEMO_QUERY = 120
 DEMO_RESULTS = 5
 # One caller may search this often, and all callers together this often, per window. The index and its key are shared.
@@ -130,6 +142,11 @@ class Allowance:
         self._together.append(now)
         return None
 
+    def remaining(self) -> int:
+        """How many more takes all callers together have in this window."""
+        cutoff = self._clock() - self._window
+        return max(0, self._all - sum(1 for at in self._together if at > cutoff))
+
 
 def _skip_links(folder: str, names: list[str]) -> list[str]:
     return [name for name in names if (Path(folder) / name).is_symlink()]
@@ -180,6 +197,30 @@ def site_file(root: Path, path: str) -> Path | None:
     return real
 
 
+def same_origin(headers: list[tuple[bytes, bytes]]) -> bool:
+    """One `Origin` header, and it names the host this request was sent to. Stricter than the guard, which lets an absent one through."""
+    hosts = [value for key, value in headers if key.lower() == b"host"]
+    origins = [value for key, value in headers if key.lower() == b"origin"]
+    if len(hosts) != 1 or len(origins) != 1:
+        return False
+    scheme, _, netloc = origins[0].decode("latin-1").strip().lower().partition("://")
+    return scheme in ("http", "https") and netloc == hosts[0].decode("latin-1").strip().lower()
+
+
+async def _read_body(receive: Any, limit: int) -> bytes | None:
+    """The request body, or None when it is longer than `limit` or the client went away."""
+    body = b""
+    while True:
+        message = await receive()
+        if message.get("type") != "http.request":
+            return None
+        body += message.get("body", b"")
+        if len(body) > limit:
+            return None
+        if not message.get("more_body"):
+            return body
+
+
 async def _send(
     send: Any, status: int, body: bytes, content_type: str, headers: dict[str, str], *, head: bool = False
 ) -> None:
@@ -205,12 +246,14 @@ class ShowcaseApp:
         *,
         wellknown: WellknownClient | None = None,
         allowance: Allowance | None = None,
+        second_opinion: LiveSecondOpinion | None = None,
     ) -> None:
         self._dashboard = dashboard
         self._site = site.resolve()
         self._config = json.dumps({"token": demo_token, "role": VIEWER}).encode("utf-8")
         self._wellknown = wellknown
         self._allowance = allowance or Allowance()
+        self._second_opinion = second_opinion
 
     def __repr__(self) -> str:
         return "ShowcaseApp()"
@@ -247,6 +290,9 @@ class ShowcaseApp:
         if refused:
             await _send(send, refused, b"", "text/plain; charset=utf-8", {})
             return
+        if path == SECOND_OPINION_PATH and self._second_opinion is not None:
+            await self._check(self._second_opinion, scope, receive, send)
+            return
         if method not in ("GET", "HEAD"):
             await _send(send, 405, b"method not allowed", "text/plain; charset=utf-8", {"Allow": "GET, HEAD"})
             return
@@ -263,6 +309,59 @@ class ShowcaseApp:
             return
         headers = {"Cache-Control": "no-cache", "Content-Security-Policy": SITE_CSP}
         await _send(send, 200, found.read_bytes(), SITE_TYPES[found.suffix], headers, head=head)
+
+    async def _check(self, live: LiveSecondOpinion, scope: dict, receive: Any, send: Any) -> None:
+        """The live second opinion. `GET` says whether there is one to be had; `POST` runs it."""
+        method = scope.get("method", "")
+        head = method == "HEAD"
+
+        async def reply(status: int, body: dict[str, Any], extra: dict[str, str] | None = None) -> None:
+            raw = json.dumps(body, ensure_ascii=True).encode("utf-8")
+            headers = {"Cache-Control": "no-store", "Content-Security-Policy": API_CSP, **(extra or {})}
+            await _send(send, status, raw, "application/json", headers, head=head)
+
+        async def refuse(status: int, note: str) -> None:
+            await reply(status, {"source": "live", "status": "refused", "note": note})
+
+        if method in ("GET", "HEAD"):
+            await reply(200, live.info())
+            return
+        if method != "POST":
+            await _send(
+                send, 405, b"method not allowed", "text/plain; charset=utf-8", {"Allow": "GET, HEAD, POST"}
+            )
+            return
+        headers = scope.get("headers") or []
+        if not same_origin(headers):
+            await refuse(403, "a run can only be started from this site's own page")
+            return
+        types = [value for key, value in headers if key.lower() == b"content-type"]
+        if len(types) != 1 or types[0].split(b";")[0].strip().lower() != b"application/json":
+            await refuse(415, "send JSON")
+            return
+        raw = await _read_body(receive, MAX_BODY)
+        if raw is None:
+            await refuse(413, "the request is too long")
+            return
+        try:
+            asked = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError, RecursionError):
+            asked = None
+        # Nothing but the switch: a request that names a tool or carries code is refused, not quietly trimmed.
+        if (
+            not isinstance(asked, dict)
+            or set(asked) - {"simulate_outage"}
+            or not isinstance(asked.get("simulate_outage", False), bool)
+        ):
+            await refuse(400, 'the only thing to send is {"simulate_outage": true or false}')
+            return
+        outage = asked.get("simulate_outage", False)
+        status, body, wait = live.start(outage)
+        if body:
+            extra = {"Retry-After": str(wait)} if wait is not None else None
+            await reply(status, {"source": "live", **body}, extra)
+            return
+        await reply(200, {"source": "live", **await live.run(outage)})
 
     async def _search(self, scope: dict, send: Any, *, head: bool) -> None:
         """Ask Wellknown for one visitor. Always JSON: `status` says what happened, and the HTTP status only says whether to try again."""
@@ -407,8 +506,14 @@ def build_showcase(
     if wellknown is None and settings.wellknown_enabled and settings.wellknown_base_url.strip():
         # The key stays in this process; no reply carries it.
         wellknown = WellknownClient.from_settings(settings)
+    live = LiveSecondOpinion(
+        served,
+        dashboard.registry,
+        cooldown=Allowance(per_caller=1, overall=1, window_s=COOLDOWN_S),
+        daily=Allowance(per_caller=DAILY_CAP, overall=DAILY_CAP, window_s=DAY_S),
+    )
     return Showcase(
-        ShowcaseApp(dashboard, site, token, wellknown=wellknown),
+        ShowcaseApp(dashboard, site, token, wellknown=wellknown, second_opinion=live),
         dashboard,
         bind,
         port,
@@ -422,6 +527,7 @@ def build_showcase(
 __all__ = [
     "DEMO_OPERATOR",
     "MAX_DEMO_QUERY",
+    "SECOND_OPINION_PATH",
     "WELLKNOWN_PATH",
     "Allowance",
     "SNAPSHOT_DIRS",
@@ -429,6 +535,7 @@ __all__ = [
     "ShowcaseApp",
     "build_showcase",
     "public_host_name",
+    "same_origin",
     "site_file",
     "snapshot",
 ]

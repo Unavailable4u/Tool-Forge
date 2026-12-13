@@ -412,7 +412,8 @@
   // What Wellknown, Sandcovery and BoxLite have been asked and what they said. A second opinion is read from the saved result of
   // `toolforge corroborate` and is labelled 'recorded'. The Wellknown search box exists only on the public demo (it asks the demo
   // server, which holds the key) and its answer is labelled 'live'. Everything a partner or an agent wrote goes on the page as text:
-  // a listing's address is shown, never linked, and nothing is opened, run or installed.
+  // a listing's address is shown, never linked, and nothing is opened, run or installed. The one button that runs something (the live second
+  // opinion) is also the demo server's: it sends only the outage switch, and the server picks the tool.
   const SEARCH_STATUS = { ok: 'ok', not_configured: 'warn', refused: 'warn', unavailable: 'bad', bad_reply: 'bad', rate_limited: 'warn' };
   const OBSERVED_WORDS = { live: 'answered recently', recently_observed: 'seen recently', unavailable: 'did not answer', unknown: 'unknown' };
   const OPINION_BADGE = { agreed: 'ok', disagreed: 'bad', skipped: 'warn' };
@@ -466,6 +467,70 @@
     return el('div', {}, el('div', { class: 'row' }, input, button), out);
   }
 
+  const RUN_STATUS = { agreed: 'ok', disagreed: 'bad', skipped: 'warn', busy: 'warn', rate_limited: 'warn', not_configured: 'warn', refused: 'warn', error: 'bad' };
+
+  function runResult(data) {
+    const kind = RUN_STATUS[data.status] || 'warn';
+    const out = [el('p', {}, badge('live', 'info'), ' ', badge(String(data.status), kind),
+      data.simulated_outage ? [' ', badge('simulated outage', 'warn')] : null,
+      data.took_over_from ? [' ', badge('took over from ' + data.took_over_from, 'warn')] : null)];
+    if (data.note) out.push(el('div', { class: 'notice ' + (kind === 'bad' ? 'bad' : '') }, data.note));
+    if (!data.provider) return out;
+    out.push(el('p', {}, data.provider + ': ' + data.summary));
+    if (Array.isArray(data.hints) && data.hints.length) out.push(el('ul', {}, data.hints.map((h) => el('li', {}, h))));
+    if (data.simulated_outage) out.push(el('p', { class: 'muted' }, 'Sandcovery was not contacted: the demo server simulated the outage.'));
+    out.push(el('p', { class: 'muted' },
+      (typeof data.tests_ran === 'number' ? data.tests_passed + ' of ' + data.tests_ran + ' tests passed. ' : ''),
+      data.ref + ', took ' + data.seconds + ' s, checked ', when(data.checked_at), '. Not saved: the recorded results stay as they are.'));
+    return out;
+  }
+  function liveRun() {
+    const box = el('div', { class: 'card' }, el('strong', {}, 'Watch a sandbox check a tool, now'), el('p', { class: 'muted' }, 'Asking the server…'));
+    const fill = (info) => {
+      clear(box);
+      box.append(el('strong', {}, 'Watch a sandbox check a tool, now'));
+      if (!info || typeof info.available !== 'boolean') { box.append(el('p', { class: 'muted' }, 'This server does not offer a live run.')); return; }
+      if (!info.available) { box.append(el('p', { class: 'muted' }, info.note || 'Not available on this server.')); return; }
+      const outage = el('input', { type: 'checkbox', id: 'simulate-outage', disabled: !info.outage_available });
+      const button = el('button', { class: 'primary' }, 'Run the second opinion');
+      const out = el('div', { 'aria-live': 'polite' });
+      const shared = (i) => 'Shared by all visitors: one run at a time, ' + i.cooldown_s + ' s between runs, ' + i.daily_cap + ' in 24 hours (' + i.left_today + ' left).';
+      const limits = el('p', { class: 'muted' }, shared(info));
+      button.addEventListener('click', async () => {
+        button.disabled = true; outage.disabled = true; clear(out);
+        const seconds = el('span', {}, '0');
+        out.append(el('p', { class: 'muted', role: 'status' }, 'Running the tool’s tests in a remote sandbox… ', seconds, ' s'));
+        const began = Date.now();
+        const tick = setInterval(() => { seconds.textContent = String(Math.round((Date.now() - began) / 1000)); }, 1000);
+        let data = null, status = 0;
+        try {
+          // The page sends no referrer, and then a browser may send `Origin: null` with a POST, which the server refuses.
+          const res = await fetch('/demo/second-opinion', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ simulate_outage: outage.checked }), credentials: 'omit', cache: 'no-store', referrerPolicy: 'same-origin' });
+          status = res.status;
+          data = await res.json();
+        } catch (e) { data = null; }
+        clearInterval(tick);
+        clear(out);
+        if (!data || typeof data.status !== 'string') out.append(el('div', { class: 'notice bad' }, 'The demo server did not answer with a result' + (status ? ' (HTTP ' + status + ')' : '') + '. That says nothing about the tool.'));
+        else out.append(...runResult(data));
+        button.disabled = false; outage.disabled = !info.outage_available;
+        try {
+          const now = await (await fetch('/demo/second-opinion', { headers: { Accept: 'application/json' }, credentials: 'omit', cache: 'no-store' })).json();
+          if (typeof now.left_today === 'number') limits.textContent = shared(now);
+        } catch (e) { /* the old count stays */ }
+      });
+      box.append(
+        el('p', {}, 'The tests of ', el('code', { class: 'mono' }, info.tool), ' run again at Sandcovery, in a sandbox with no network. You choose nothing about the tool or its code.'),
+        el('p', {}, el('label', { class: 'check', for: 'simulate-outage' }, outage, ' Simulate a Sandcovery outage, so that BoxLite takes over'), info.outage_available ? null : el('span', { class: 'muted' }, ' (no BoxLite key on this server)')),
+        el('div', { class: 'row' }, button),
+        limits,
+        out);
+    };
+    fetch('/demo/second-opinion', { headers: { Accept: 'application/json' }, credentials: 'omit', cache: 'no-store' })
+      .then((res) => res.json()).then(fill).catch(() => fill(null));
+    return box;
+  }
+
   async function viewPartners() {
     const data = await api('/second-opinions');
     const rows = data.second_opinions.map((o) => [
@@ -479,6 +544,7 @@
     parts.push(el('h3', {}, 'Second opinions'),
       el('p', { class: 'muted' }, 'Sandcovery re-runs a tool’s own tests in a sandbox that is not ToolForge’s; BoxLite is asked only when the first provider could not check. The result is evidence for the person approving. It never changes a tool’s status, and “skipped” means nothing was checked.'),
       rows.length ? table(['tool', 'checked by', 'result', 'what it said', 'checked', 'source'], rows) : el('p', { class: 'muted' }, 'No second opinion has been recorded. Run: toolforge corroborate <name@version>'));
+    if (demo) parts.push(liveRun());
     parts.push(el('h3', {}, 'Find what already exists (Wellknown)'),
       el('p', { class: 'muted' }, 'Before an agent builds a tool it can ask the Wellknown index whether one exists (forge_discover). ToolForge keeps no Wellknown results, so nothing about it is recorded here.'));
     if (demo) parts.push(searchBox());

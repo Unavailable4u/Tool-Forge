@@ -105,7 +105,15 @@ when the first could not check), labelled *recorded*. On the public demo it also
 `TOOLFORGE_WELLKNOWN_BASE_URL`) never reaches the browser. The reply carries the client's own status (`ok`, `not_configured`, `refused`,
 `unavailable`, `bad_reply`) or `rate_limited`, and listings are shown as text, with no link. A query is at most 120 characters, a secret-shaped one is
 not sent, and the route allows 6 searches a minute per caller and 30 for everybody (behind a proxy every caller may look like one address; then
-the two limits are one limit). Nothing is stored. This is the only route of the demo that reaches another service.
+the two limits are one limit). Nothing is stored.
+
+The same page can run a second opinion *live*, when the server has `TOOLFORGE_SANDCOVERY_API_KEY`. `POST /demo/second-opinion` re-runs the tests
+of `csv_summary` (its active version) in a Sandcovery sandbox, with BoxLite as the backup when `TOOLFORGE_BOXLITE_API_KEY` is set. A visitor
+chooses neither the tool nor the providers and sends no code: the only thing accepted is `{"simulate_outage": true|false}`, as JSON, from a page
+of the same host (`Origin` must match `Host`). The simulated outage sends Sandcovery nothing, so BoxLite takes over, and the result is labelled
+as simulated. To protect the credits: one run at a time, 60 seconds between starts and 30 starts in any 24 hours, for all visitors together,
+counted in memory (a restart starts again from zero). Nothing is saved, so the recorded results do not change. `GET` on the same path says whether
+a run is possible and contacts nobody. These two routes, `/demo/wellknown` and `/demo/second-opinion`, are the only ones that reach another service.
 
 [DEPLOY_SHOWCASE.md](DEPLOY_SHOWCASE.md) has the Dockerfile, the Render blueprint and the steps.
 

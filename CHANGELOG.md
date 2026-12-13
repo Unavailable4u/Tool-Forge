@@ -7,6 +7,11 @@ All notable changes are listed here, newest first. The version is in `pyproject.
 
 The first release that can commit measurements. Nothing is committed yet: a figure is accepted only with the run that produced it.
 
+### Live second opinion on the public demo
+
+* The Partners page can re-run `csv_summary`'s tests at Sandcovery while you watch, or with a simulated Sandcovery outage that BoxLite takes over
+  (`POST /demo/second-opinion`). It appears only when the server has the keys. One run at a time, a minute apart, 30 a day; nothing is saved.
+
 ### Partners page
 
 * The dashboard has a **Partners** page: every saved second opinion (*recorded*), and on the public demo a live Wellknown search (*live*).

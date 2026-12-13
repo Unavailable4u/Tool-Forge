@@ -251,6 +251,8 @@ textarea { min-height: 4.5rem; resize: vertical; margin: 0.4rem 0; }
 .row { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; margin: 0.9rem 0; }
 .row > input[type="search"] { flex: 1 1 18rem; width: auto; }
 .row > select { flex: 0 1 14rem; width: auto; }
+.check { display: inline-flex; gap: 0.55rem; align-items: center; cursor: pointer; }
+.check input { width: auto; margin: 0; flex: none; }
 
 button { font: inherit; font-weight: 600; color: var(--ink); background: var(--raised); border: 1px solid var(--rule-2); border-radius: 10px; padding: 0.45rem 1.05rem; cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.15s, box-shadow 0.15s; }
 button:hover:not(:disabled) { border-color: var(--ink); }
