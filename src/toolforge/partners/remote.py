@@ -147,9 +147,8 @@ class RemoteRunner:
             box = self._backend.create(memory_mb=spec.memory_mb, timeout_s=900, label=spec.label)
         except Exception as exc:
             self._slots.release()
-            raise SandboxUnavailable(
-                f"{self._backend.name} could not open a sandbox ({type(exc).__name__})"
-            ) from exc
+            why = str(exc) if isinstance(exc, SandboxError) else type(exc).__name__
+            raise SandboxUnavailable(f"{self._backend.name} could not open a sandbox ({why})") from exc
         handle = RemoteHandle(self._backend, box, spec)
         original_close = handle.close
 

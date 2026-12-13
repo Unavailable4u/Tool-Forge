@@ -115,6 +115,11 @@ class Settings(BaseSettings):
     # The second opinion (`toolforge corroborate`, docs/PARTNERS.md): a remote sandbox provider that re-runs a tool's own tests. Empty: none.
     # A provider's own key and URL are settings of its backend (`toolforge.partners.factory.BACKENDS`).
     remote_provider: str = ""
+    # Sandcovery (`remote_provider = "sandcovery"`). The slug is `<provider>/<vcpu>x<memory_gib>`; an empty image uses the provider's own.
+    sandcovery_api_key: SecretStr | None = None
+    sandcovery_base_url: str = ""  # empty: the public API (`partners.sandcovery.BASE_URL`)
+    sandcovery_slug: str = "sandcovery/2x4:cheapest"
+    sandcovery_image: str = "python:3.12-slim"
 
     # Network listeners; a token is required on any non-loopback host
     server_host: str = "127.0.0.1"

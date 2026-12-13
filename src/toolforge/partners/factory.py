@@ -12,7 +12,25 @@ from toolforge.config import Settings
 from toolforge.errors import ConfigError
 from toolforge.partners.remote import RemoteBackend, RemoteRunner
 
-BACKENDS: dict[str, Callable[[Settings], RemoteBackend]] = {}
+
+def _sandcovery(settings: Settings) -> RemoteBackend:
+    from toolforge.partners.sandcovery import SandcoveryBackend
+
+    key = settings.sandcovery_api_key.get_secret_value().strip() if settings.sandcovery_api_key else ""
+    if not key:
+        raise ConfigError(
+            "sandcovery needs an API key",
+            hint="set TOOLFORGE_SANDCOVERY_API_KEY (https://www.sandcovery.com/app)",
+        )
+    return SandcoveryBackend(
+        key,
+        base_url=settings.sandcovery_base_url,
+        slug=settings.sandcovery_slug,
+        image=settings.sandcovery_image,
+    )
+
+
+BACKENDS: dict[str, Callable[[Settings], RemoteBackend]] = {"sandcovery": _sandcovery}
 
 
 def make_remote_runner(settings: Settings) -> RemoteRunner | None:
