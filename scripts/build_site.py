@@ -1008,6 +1008,7 @@ def build(
     *,
     site: Path = SITE,
     repo_url: str | None = None,
+    dashboard_url: str = "",
     release: bool = False,
     results_path: Path | None = None,
     evidence_path: Path | None = None,
@@ -1057,6 +1058,11 @@ def build(
         "version": esc(toolforge.__version__),
         "site_url": esc(site_url),
         "generated_on": esc(generated_on),
+        # A dashboard exists only beside the showcase server, so a build for a static host (GitHub Pages) has no button for it.
+        "dashboard_cta": f'<a class="btn btn-primary" href="{esc(dashboard_url)}">Open the live dashboard</a>\n        '
+        if dashboard_url
+        else "",
+        "tour_primary": "" if dashboard_url else " btn-primary",
     }
     values["social_meta"] = TOKEN.sub(
         lambda m: values.get(m[1], m[0]), social_meta(site_url, has_image, "assets/social.png")
@@ -1109,9 +1115,16 @@ def main(argv: list[str] | None = None) -> int:
         "--repo-url", default=None, help="https://github.com/<owner>/<name> (an ssh remote also works)"
     )
     parser.add_argument("--dist", type=Path, default=None, help="output directory (default: site/dist)")
+    parser.add_argument(
+        "--dashboard-url",
+        default="",
+        help="add an 'Open the live dashboard' button that links here (`dashboard` when python -m toolforge.showcase serves the site)",
+    )
     args = parser.parse_args(argv)
     try:
-        info = build(args.dist, repo_url=args.repo_url, release=args.release)
+        info = build(
+            args.dist, repo_url=args.repo_url, dashboard_url=args.dashboard_url, release=args.release
+        )
     except SiteError as exc:
         print(f"build_site: {exc}", file=sys.stderr)
         return 1

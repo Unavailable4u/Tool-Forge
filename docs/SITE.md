@@ -11,6 +11,7 @@ pip install -e .
 python scripts/build_site.py                      # a preview build into site/dist
 python -m http.server -d site/dist 8000           # then open http://localhost:8000 (not file://)
 python scripts/build_site.py --release            # what the workflow runs
+python scripts/build_site.py --dashboard-url dashboard   # for python -m toolforge.showcase: adds the dashboard button (docs/dashboard.md)
 ```
 
 The build prints where it got the repository address: `--repo-url`, then `repo_url` in `site/site.json`, then `GITHUB_REPOSITORY`, then the

@@ -9,6 +9,9 @@
   let token = '';
   try { token = sessionStorage.getItem('toolforge_dashboard_token') || ''; } catch (e) { token = ''; }
   let stream = null; // the AbortController of the live feed, when one is open
+  let demo = false; // true when a showcase server handed this page its read-only token
+  let role = ''; // what /api/meta says the token in use may do: 'admin' or 'viewer'
+  const readOnly = () => role === 'viewer';
 
   // ---- DOM helpers ---------------------------------------------------------------------------------------------------------
   function el(tag, attrs, ...kids) {
@@ -73,6 +76,11 @@
     let body;
     if (o.json !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(o.json); }
     const res = await fetch('/api' + path, { method: o.method || 'GET', headers, body, credentials: 'omit', cache: 'no-store', signal: o.signal });
+    if (res.status === 401 && demo && !o.again) {
+      // A restarted showcase makes a new token. Ask once, then repeat the request.
+      const fresh = await demoToken();
+      if (fresh && fresh !== token) { token = fresh; return api(path, Object.assign({}, o, { again: true })); }
+    }
     if (res.status === 401) { askToken(); throw new ApiError({ code: 'unauthorized', message: 'a token is needed' }, 401); }
     if (o.stream && res.ok) return res;
     const text = await res.text();
@@ -81,6 +89,22 @@
     if (!res.ok) throw new ApiError(data && data.error ? data.error : { code: 'http_' + res.status, message: 'the dashboard answered ' + res.status }, res.status);
     return o.text ? text : data;
   }
+  // A showcase server (python -m toolforge.showcase) offers a read-only token, so a visitor types nothing. A normal dashboard answers
+  // 204 (no demo here) and behaves as before. The offered token is never stored.
+  async function demoToken() {
+    try {
+      const res = await fetch('/demo/config', { headers: { Accept: 'application/json' }, credentials: 'omit', cache: 'no-store' });
+      if (res.status !== 200) return '';
+      const data = await res.json();
+      return data && data.role === 'viewer' && typeof data.token === 'string' ? data.token : '';
+    } catch (e) { return ''; }
+  }
+  async function whoami() {
+    const meta = await api('/meta');
+    role = meta.operator.role;
+    document.getElementById('version').textContent = 'v' + meta.toolforge_version;
+  }
+
   function problem(err) {
     const info = err.info || { message: String(err.message || err) };
     return el('div', { class: 'notice bad' }, (info.code ? '[' + info.code + '] ' : '') + info.message, info.hint ? el('div', { class: 'muted' }, info.hint) : null);
@@ -88,7 +112,7 @@
 
   function askToken() {
     const input = el('input', { type: 'password', placeholder: 'dashboard token', autocomplete: 'off' });
-    const go = () => { token = input.value.trim(); try { sessionStorage.setItem('toolforge_dashboard_token', token); } catch (e) { /* kept in memory only */ } route(); };
+    const go = () => { token = input.value.trim(); demo = false; role = ''; try { sessionStorage.setItem('toolforge_dashboard_token', token); } catch (e) { /* kept in memory only */ } route(); };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
     show(el('h2', {}, 'Token needed'),
       el('p', {}, 'This dashboard asks for your operator token (made by `toolforge operators add`), or the value of TOOLFORGE_DASHBOARD_TOKEN if you still use that deprecated one. It is kept for this tab only and sent in an Authorization header, never in a cookie or a URL.'),
@@ -257,12 +281,15 @@
 
     sections.push(el('h3', {}, 'Operator actions'));
     const n = enc(v.name);
-    if (!v.actions.length) sections.push(el('p', { class: 'muted' }, 'Nothing to do from this status.'));
-    if (v.actions.includes('promote')) sections.push(actionBox('Promote to active', 'Promote', false, (reason) => post('/versions/' + n + '/' + enc(v.version) + '/promote', { reason })));
-    if (v.actions.includes('quarantine')) sections.push(actionBox('Quarantine this version', 'Quarantine', true, (reason) => post('/tools/' + n + '/quarantine', { version: v.version, reason })));
-    if (v.actions.includes('release')) sections.push(actionBox('Release from quarantine (read the report first)', 'Release', false, (reason) => post('/tools/' + n + '/release', { version: v.version, reason })));
-    if (v.actions.includes('rollback')) sections.push(actionBox('Roll back to this version', 'Roll back', false, (reason) => post('/tools/' + n + '/rollback', { version: v.version, reason })));
-    if (v.actions.includes('decide') && v.approval) sections.push(el('p', {}, link('Decide on approval request #' + v.approval.id, '#/approvals/' + v.approval.id)));
+    if (readOnly()) sections.push(el('p', { class: 'muted' }, 'This view is read-only. Promoting, quarantining and rolling back need an admin.'));
+    else if (!v.actions.length) sections.push(el('p', { class: 'muted' }, 'Nothing to do from this status.'));
+    if (!readOnly()) {
+      if (v.actions.includes('promote')) sections.push(actionBox('Promote to active', 'Promote', false, (reason) => post('/versions/' + n + '/' + enc(v.version) + '/promote', { reason })));
+      if (v.actions.includes('quarantine')) sections.push(actionBox('Quarantine this version', 'Quarantine', true, (reason) => post('/tools/' + n + '/quarantine', { version: v.version, reason })));
+      if (v.actions.includes('release')) sections.push(actionBox('Release from quarantine (read the report first)', 'Release', false, (reason) => post('/tools/' + n + '/release', { version: v.version, reason })));
+      if (v.actions.includes('rollback')) sections.push(actionBox('Roll back to this version', 'Roll back', false, (reason) => post('/tools/' + n + '/rollback', { version: v.version, reason })));
+    }
+    if (v.actions.includes('decide') && v.approval) sections.push(el('p', {}, link((readOnly() ? 'Read approval request #' : 'Decide on approval request #') + v.approval.id, '#/approvals/' + v.approval.id)));
     show(el('h2', {}, v.label), sections);
   }
 
@@ -345,7 +372,9 @@
     if (r.gates) parts.push(table(['gate', 'status', 'summary'], r.gates.map((g) => [g.id, badge(g.status), g.summary || ''])));
     if (r.plan && r.plan.length) parts.push(el('h3', {}, 'Plan steps (what you are approving)'), el('ol', {}, r.plan.map((line) => el('li', { class: 'mono' }, line.replace(/^\d+\.\s*/, '')))));
     if (r.limits && r.limits.length) parts.push(el('h3', {}, 'What the network allowance does not stop'), el('ul', {}, r.limits.map((x) => el('li', {}, x))));
-    if (a.status === 'pending') {
+    if (a.status === 'pending' && readOnly()) {
+      parts.push(el('h3', {}, 'Decision'), el('p', { class: 'muted' }, 'Waiting for an admin to decide. This view is read-only.'));
+    } else if (a.status === 'pending') {
       const n = enc(String(a.id));
       parts.push(el('h3', {}, 'Decision'),
         actionBox('Approve: the version becomes active with exactly these permissions', 'Approve', false, (reason) => post('/approvals/' + n, { decision: 'approve', reason })),
@@ -357,7 +386,7 @@
   async function viewSessions() {
     const data = await api('/sessions?state=all');
     const rows = data.sessions.map((s) => {
-      const close = s.state === 'open' ? el('button', { class: 'danger', onclick: async (e) => {
+      const close = s.state === 'open' && !readOnly() ? el('button', { class: 'danger', onclick: async (e) => {
         e.target.disabled = true;
         try { const d = await post('/sessions/' + enc(s.id) + '/close', {}); e.target.replaceWith(document.createTextNode(d.text)); } catch (err) { e.target.replaceWith(problem(err)); }
       } }, 'Close') : null;
@@ -571,6 +600,7 @@
       if (on) link_.parentNode.scrollLeft = link_.offsetLeft - link_.parentNode.clientWidth / 2;
     }
     try {
+      if (!role) await whoami(); // the views need to know whether to offer actions
       if (section === 'tools' && a) await viewTool(a);
       else if (section === 'versions' && a && b) await viewVersion(a, b);
       else if (section === 'calls' && a && b && parts[3]) await viewCall(a, b, parts[3]);
@@ -611,6 +641,17 @@
       sync();
     });
   }
+  async function start() {
+    if (!token) {
+      const offered = await demoToken();
+      if (offered) {
+        token = offered;
+        demo = true;
+        for (const id of ['demo-banner', 'home-link', 'tour-link']) document.getElementById(id).hidden = false;
+      }
+    }
+    await route();
+  }
   initTheme();
-  api('/meta').then((m) => { document.getElementById('version').textContent = 'v' + m.toolforge_version; }).catch(() => {}).finally(route);
+  start();
 })();

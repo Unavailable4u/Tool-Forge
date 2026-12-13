@@ -7,6 +7,15 @@ All notable changes are listed here, newest first. The version is in `pyproject.
 
 The first release that can commit measurements. Nothing is committed yet: a figure is accepted only with the run that produced it.
 
+### Public read-only demo, one logo
+
+Added after the notes below were written; the version number did not change.
+
+* `python -m toolforge.showcase` serves the website and the dashboard from one process. Visitors get a viewer token without typing anything and
+  cannot change anything. It shows a temporary copy of a data folder (`docs/dashboard.md`).
+* The dashboard no longer offers action buttons to a `viewer`.
+* The README, website, social image and dashboard now show the same logo.
+
 ### Challenger cases can carry input files
 
 Added after the notes below were written; the version number did not change.

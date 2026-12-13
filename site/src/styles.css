@@ -216,7 +216,7 @@ a:hover {
 }
 
 .logo-hot {
-  fill: var(--accent);
+  stroke: var(--accent);
 }
 
 .brand-name {

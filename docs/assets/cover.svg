@@ -3,6 +3,7 @@
   <desc id="d">An agent's new tool passes six gates and an operator's approval before it reaches the registry shelf.</desc>
   <rect width="1200" height="630" fill="#0f1720"/>
   <rect x="0" y="0" width="1200" height="8" fill="#f5a524"/>
+  <g transform="translate(70 36) scale(2.4)" fill="none"><path d="M31 16 23.5 29h-15L1 16 8.5 3h15z" fill="#f1eadb"/><path d="M7 11h18v4c-4 0-6 2-6 4v2h3v3H10v-3h3v-2c0-2-2-4-6-4z" fill="#181513"/><path d="M9 8h14" stroke="#ff4660" stroke-width="2.4" stroke-linecap="round"/></g>
   <g font-family="DejaVu Sans, Helvetica Neue, Helvetica, Arial, sans-serif">
     <text x="72" y="190" font-size="104" font-weight="700" fill="#f8fafc">ToolForge</text>
     <text x="76" y="252" font-size="34" fill="#cbd5e1">Agents that build their own tools.</text>

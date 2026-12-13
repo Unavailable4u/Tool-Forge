@@ -81,6 +81,24 @@ registry. Adding and revoking an operator is not itself written to a ledger. The
 backup` does not include `operators.json` (a token hash is a credential), so after a restore the operators are added again. The page shows
 the same buttons to a viewer; a viewer's click is refused with a message naming the role.
 
+## Public read-only demo
+
+One process serves the website at `/` and this dashboard at `/dashboard`, already signed in as a viewer:
+
+```bash
+python scripts/build_site.py --dashboard-url dashboard      # the website, with its dashboard button
+python -m toolforge.showcase --data ~/.toolforge            # http://127.0.0.1:8080/
+```
+
+At start-up it makes a `viewer` token and hands it to the page (`GET /demo/config`), so a visitor types nothing. The token is public on
+purpose: a viewer is refused on every route that changes anything. It serves a temporary copy of the registry, blobs, ledgers, second
+opinions and approval files; `operators.json`, keys and `.env` are not copied. It refuses to start while `TOOLFORGE_DASHBOARD_TOKEN` is
+set. Recorded data is shown as it was: overdue approval requests are not auto-denied.
+
+To publish it, set `TOOLFORGE_SHOWCASE_PUBLIC_HOST` (the host name visitors use) and `TOOLFORGE_SHOWCASE_DATA` (the folder to show, which
+everybody will be able to read, so look through it first). The port comes from `--port`, else `PORT`, else 8080. Put it behind the
+hosting platform's TLS. `/healthz` answers `ok` for health checks. It has no rate limit of its own.
+
 ## What is on the page
 
 * **Registry**: every tool with its active version, how many versions are in each status, the success rate and a description; search by

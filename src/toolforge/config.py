@@ -141,6 +141,11 @@ class Settings(BaseSettings):
     dashboard_allowed_origins: Annotated[list[str], NoDecode] = Field(default_factory=list)
     dashboard_allowed_hosts: Annotated[list[str], NoDecode] = Field(default_factory=list)
 
+    # The public demo (`python -m toolforge.showcase`, docs/dashboard.md): the host name visitors use, such as demo.example.org, and the
+    # ToolForge data folder it shows. Both are required to publish it.
+    showcase_public_host: str = ""
+    showcase_data: Path | None = None
+
     @field_validator(
         "build_allow",
         "server_allowed_origins",
@@ -155,7 +160,7 @@ class Settings(BaseSettings):
             return [part.strip().lower() for part in value.split(",") if part.strip()]
         return value
 
-    @field_validator("home", "minilocker_path", mode="after")
+    @field_validator("home", "minilocker_path", "showcase_data", mode="after")
     @classmethod
     def _expand(cls, value: Path | None) -> Path | None:
         return value.expanduser() if value is not None else None

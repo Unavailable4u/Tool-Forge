@@ -192,8 +192,11 @@ def build_dashboard(
     ledger_factory: Callable[[str | None, str], Any] | None = None,
     event_interval_s: float = 1.0,
     session_close_wait_s: float = 8.0,
+    expire_approvals: bool = True,
 ) -> Dashboard:
-    """Build the dashboard. Raises `ConfigError` (before anything listens) for a non-loopback host without a token."""
+    """Build the dashboard. Raises `ConfigError` (before anything listens) for a non-loopback host without a token.
+
+    `expire_approvals=False` is for showing recorded data (`toolforge.showcase`): overdue requests are then left as they were stored."""
     owns = registry is None
     reg = registry if registry is not None else Registry.from_settings(settings)
     factory = ledger_factory or _cli_run.make_ledger
@@ -275,7 +278,8 @@ def build_dashboard(
 
     def expire() -> None:
         """Deny overdue approval requests, exactly as every `toolforge approvals` command does first. It can only say no."""
-        approvals.expire_overdue(settings, reg, ledger_factory=factory)
+        if expire_approvals:
+            approvals.expire_overdue(settings, reg, ledger_factory=factory)
 
     # -- read -------------------------------------------------------------------------------------------------------------
 
@@ -603,6 +607,12 @@ def build_dashboard(
         if name not in STATIC_FILES or name == "index.html":
             raise StarletteHTTPException(404, {"code": "not_found", "message": "no such file"})
         return asset(name)
+
+    # The page asks every server whether it is a public demo. This one is not: an empty answer, not a 404 in the browser's console.
+    # `toolforge.showcase` answers this path itself, before the request reaches here.
+    @app.get("/demo/config", include_in_schema=False)
+    def demo_config() -> Response:
+        return Response(status_code=204)
 
     @app.get("/favicon.ico", include_in_schema=False)
     def favicon() -> Response:

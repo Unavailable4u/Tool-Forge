@@ -1,4 +1,7 @@
-![ToolForge logo](docs/assets/logo.jpg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+  <img src="docs/assets/logo.svg" width="96" height="96" alt="ToolForge logo">
+</picture>
 
 # ToolForge
 
