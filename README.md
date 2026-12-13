@@ -4,13 +4,79 @@
 
 **An MCP server that lets an AI agent build, verify and reuse its own tools, safely.**
 
-Agents get stuck the moment a task needs a capability they were not given: a file format nobody wrote a parser for, a database they have no
-query tool for, a program they cannot drive. ToolForge closes that gap. When an agent has no tool for the job, it asks ToolForge to forge one.
-The tool is written, tested, attacked and measured, and only then published into a registry where this agent, and any other MCP client, can
-find and reuse it. A person, never the agent, decides what becomes usable. Every tool runs inside a hardened sandbox, always, with exactly the
-permissions its manifest declares, and every step lands on a tamper-evident ledger.
+Built for **Agent Stack 48**, track *Tools & Toolkits for AI Agents*, with **Wellknown**, **Sandcovery** and **BoxLite**.
 
-![ToolForge: a new tool passes six gates and a person's approval before it reaches the registry](docs/assets/cover.svg)
+<!-- Live demo: add the link here once it is deployed. -->
+<!-- Demo video: add the link here once it is recorded. -->
+
+[Partner usage](#how-toolforge-uses-wellknown-sandcovery-and-boxlite) · [Human oversight](#a-person-stays-in-charge) · [Quick start](#quick-start) · [Architecture](docs/ARCHITECTURE.md)
+
+Agents get stuck the moment a task needs a capability they were not given: a file format nobody wrote a parser for, a database they have no
+query tool for, a program they cannot drive. When an agent has no tool for the job, it asks ToolForge to forge one. The tool is written,
+tested, attacked and measured, and only then published into a registry where this agent, and any other MCP client, can find and reuse it.
+A person, never the agent, decides what becomes usable.
+
+## How ToolForge uses Wellknown, Sandcovery and BoxLite
+
+Each partner does one job at one point in a tool's life. All three are optional.
+
+![An agent's new tool: Wellknown search before building, local gates, a second run in Sandcovery with BoxLite as fallback, then a person decides](docs/assets/partners.svg)
+
+| Partner | When it is used | What you get | How to use it | Code |
+| --- | --- | --- | --- | --- |
+| **Wellknown** | Before building, when the registry has no confident match | Public agents and MCP servers that may already do the job | the `forge_discover` MCP tool | [wellknown.py](src/toolforge/partners/wellknown.py) |
+| **Sandcovery** | When the operator asks for a second opinion on a registered tool | The tool's own tests, run again in a sandbox that shares nothing with the first | `toolforge corroborate` | [sandcovery.py](src/toolforge/partners/sandcovery.py) |
+| **BoxLite** | When the first provider could not run the check | The same check, so an outage does not leave a gap | backup provider of the same command | [boxlite.py](src/toolforge/partners/boxlite.py) |
+
+### Wellknown: look before you build
+
+The agent is told to call `forge_discover` when `forge_find` has no confident match. It searches the Wellknown index and returns listings
+with a status that says whether the index actually answered, so "nothing found" and "could not ask" are never confused.
+
+* A query that looks like it holds a secret is refused and never sent.
+* Listings are third-party text: they are cleaned, scanned for injected instructions, and never run.
+
+### Sandcovery: a second opinion from a separate sandbox
+
+One sandbox passing its own tests is one opinion. `toolforge corroborate <name>@<version>` runs the same tests again in a Sandcovery sandbox
+and records `agreed`, `disagreed` or `skipped`.
+
+* The box is created with egress `deny_all`, and is refused if the reply does not confirm it.
+* Tools that need network access or secrets are never sent to a remote sandbox.
+* The result is evidence, shown on the tool's dashboard page. It never changes the tool's status on its own.
+
+### BoxLite: the check survives an outage
+
+With BoxLite as the backup, a check that Sandcovery could not run is run in a BoxLite Cloud box instead, and the result says which provider
+answered and why the first did not. If Sandcovery answers `disagreed`, that answer stands: the backup is never used to get a better result.
+
+* The box is created with networking disabled. It is destroyed and refused unless the reply confirms that and a connection attempt from inside fails.
+
+### Run it with all three
+
+```
+TOOLFORGE_WELLKNOWN_ENABLED=true
+TOOLFORGE_WELLKNOWN_BASE_URL=...              # the Wellknown search URL
+TOOLFORGE_REMOTE_PROVIDER=sandcovery
+TOOLFORGE_REMOTE_BACKUP_PROVIDER=boxlite
+TOOLFORGE_SANDCOVERY_API_KEY=...
+TOOLFORGE_BOXLITE_API_KEY=...
+```
+
+All settings are described in `.env.example`, and the limits of each integration in [docs/PARTNERS.md](docs/PARTNERS.md).
+
+**What has been run.** On 13 December 2026, `csv_summary@1.0.4` was checked this way: Sandcovery agreed, and with Sandcovery made unreachable
+on purpose (a simulated outage) BoxLite Cloud took over and agreed. `forge_discover` has been run with a real Wellknown key and returned
+results from the live index.
+
+## A person stays in charge
+
+ToolForge is built so that an agent can do more without the people around it knowing less.
+
+* **Consent:** nothing goes live on its own. A verified tool waits for an operator, and an agent has no MCP tool to promote or approve it.
+* **Transparency:** a tool that asks for network access or secrets gets a plain-language approval brief and a diff of its permissions.
+* **Honest uncertainty:** a gate that could not run says `skipped`. It is never counted as a pass.
+* **Accountability:** every step lands on a hash-chained ledger, and a decision made on the dashboard carries the operator's name.
 
 ## How it works
 
@@ -115,23 +181,6 @@ repeatable); the server, the gates, the sandbox and the ledger are real. Act 1 f
 poisoned file steering an agent into submitting a credential stealer that is rejected, and act 4 plays a stateful game with a rewind. The script,
 the shot list and the fallbacks are in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). The recording committed in `demo/recordings/main/` says which
 sandbox produced it.
-
-## Second opinion and discovery
-
-Both are optional and off until configured ([docs/PARTNERS.md](docs/PARTNERS.md)).
-
-`toolforge corroborate <name>@<version>` runs a registered tool's own tests again in a remote sandbox with networking off. The result is
-`agreed`, `disagreed` or `skipped` (nothing was checked), shows on the tool's dashboard page, and never changes the tool's status.
-
-```
-TOOLFORGE_REMOTE_PROVIDER=sandcovery
-TOOLFORGE_REMOTE_BACKUP_PROVIDER=boxlite     # asked only when the first could not run the check
-```
-
-On 13 December 2026, `csv_summary@1.0.4` was checked this way: Sandcovery agreed, and with Sandcovery made unreachable on purpose (a
-simulated outage) BoxLite Cloud took over and agreed.
-
-`forge_discover` searches the Wellknown index for existing tools before a new one is built. Listings are third-party text and are never run. It has been run with a real Wellknown key and returned results from the live index.
 
 ## The operator dashboard
 

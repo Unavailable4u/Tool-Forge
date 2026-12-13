@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" role="img" aria-labelledby="t d">
+  <title id="t">Where Wellknown, Sandcovery and BoxLite fit in ToolForge</title>
+  <desc id="d">An agent needs a tool. ToolForge searches its own registry, and Wellknown can be searched for public tools. The new tool is written and checked by local gates. Sandcovery runs its tests again in a separate sandbox, and BoxLite does it when Sandcovery cannot. A person decides, then the tool is reused.</desc>
+  <rect width="1200" height="640" fill="#f5f0e6"/>
+  <rect width="1200" height="8" fill="#c0102c"/>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 10 5 0 10z" fill="#16120e"/></marker>
+  </defs>
+  <g font-family="DejaVu Sans, Helvetica Neue, Helvetica, Arial, sans-serif" text-anchor="middle" fill="#16120e">
+    <text x="40" y="58" font-size="28" font-weight="700" text-anchor="start">Where the partners fit</text>
+    <text x="1160" y="58" font-size="16" text-anchor="end" fill="#5b5245">red boxes are partner services, all optional</text>
+
+    <g stroke="#16120e" stroke-width="2.5" fill="none" marker-end="url(#a)">
+      <path d="M250 165 H298"/>
+      <path d="M560 165 H608"/>
+      <path d="M850 165 H898"/>
+      <path d="M1030 230 V278 H175 V326"/>
+      <path d="M640 405 H738"/>
+      <path d="M960 405 H988"/>
+    </g>
+
+    <rect x="40" y="100" width="210" height="130" rx="10" fill="#fbf8f1" stroke="#cdc1aa" stroke-width="2"/>
+    <text x="145" y="138" font-size="14" fill="#5b5245">1</text>
+    <text x="145" y="170" font-size="20" font-weight="700">Agent needs</text>
+    <text x="145" y="196" font-size="20" font-weight="700">a tool</text>
+
+    <rect x="300" y="100" width="260" height="130" rx="10" fill="#f6dcd8" stroke="#c0102c" stroke-width="3"/>
+    <text x="430" y="129" font-size="14" fill="#5b5245">2 · look before building</text>
+    <text x="430" y="163" font-size="24" font-weight="700" fill="#c0102c">Wellknown</text>
+    <text x="430" y="190" font-size="15">forge_discover searches public</text>
+    <text x="430" y="212" font-size="15">agents and MCP servers</text>
+
+    <rect x="610" y="100" width="240" height="130" rx="10" fill="#fbf8f1" stroke="#cdc1aa" stroke-width="2"/>
+    <text x="730" y="129" font-size="14" fill="#5b5245">3</text>
+    <text x="730" y="163" font-size="22" font-weight="700">Forge</text>
+    <text x="730" y="190" font-size="15">the agent submits code,</text>
+    <text x="730" y="212" font-size="15">tests and a manifest</text>
+
+    <rect x="900" y="100" width="260" height="130" rx="10" fill="#fbf8f1" stroke="#cdc1aa" stroke-width="2"/>
+    <text x="1030" y="129" font-size="14" fill="#5b5245">4</text>
+    <text x="1030" y="163" font-size="22" font-weight="700">Gates G1 to G6</text>
+    <text x="1030" y="190" font-size="15">local MiniLocker sandbox,</text>
+    <text x="1030" y="212" font-size="15">network closed</text>
+
+    <rect x="40" y="328" width="600" height="212" rx="12" fill="none" stroke="#c0102c" stroke-width="2" stroke-dasharray="8 6"/>
+    <text x="340" y="356" font-size="14" fill="#5b5245">5 · second opinion: the same tests, in a sandbox somewhere else</text>
+
+    <rect x="60" y="374" width="240" height="146" rx="10" fill="#f6dcd8" stroke="#c0102c" stroke-width="3"/>
+    <text x="180" y="412" font-size="24" font-weight="700" fill="#c0102c">Sandcovery</text>
+    <text x="180" y="443" font-size="15">re-runs the tool's tests</text>
+    <text x="180" y="465" font-size="15">egress deny_all,</text>
+    <text x="180" y="487" font-size="15">confirmed in the reply</text>
+
+    <rect x="380" y="374" width="240" height="146" rx="10" fill="#f6dcd8" stroke="#c0102c" stroke-width="3"/>
+    <text x="500" y="412" font-size="24" font-weight="700" fill="#c0102c">BoxLite</text>
+    <text x="500" y="443" font-size="15">takes over if the first</text>
+    <text x="500" y="465" font-size="15">could not check;</text>
+    <text x="500" y="487" font-size="15">networking disabled</text>
+
+    <path d="M300 447 H378" stroke="#c0102c" stroke-width="3" stroke-dasharray="7 5" fill="none" marker-end="url(#a)"/>
+    <text x="340" y="433" font-size="13" fill="#c0102c">fallback</text>
+
+    <rect x="740" y="340" width="220" height="130" rx="10" fill="#dde9df" stroke="#1f5d49" stroke-width="3"/>
+    <text x="850" y="369" font-size="14" fill="#5b5245">6</text>
+    <text x="850" y="403" font-size="20" font-weight="700" fill="#1f5d49">A person decides</text>
+    <text x="850" y="430" font-size="15">the agent cannot</text>
+    <text x="850" y="452" font-size="15">promote its own tool</text>
+
+    <rect x="990" y="340" width="170" height="130" rx="10" fill="#fbf8f1" stroke="#cdc1aa" stroke-width="2"/>
+    <text x="1075" y="369" font-size="14" fill="#5b5245">7</text>
+    <text x="1075" y="403" font-size="22" font-weight="700">Reuse</text>
+    <text x="1075" y="430" font-size="15">the next agent</text>
+    <text x="1075" y="452" font-size="15">finds it</text>
+
+    <rect x="40" y="570" width="1120" height="42" rx="8" fill="#16120e"/>
+    <text x="600" y="597" font-size="16" fill="#f5f0e6">A check that could not run is reported as skipped, never as passed. Every step lands on a hash-chained ledger.</text>
+  </g>
+</svg>
