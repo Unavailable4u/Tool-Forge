@@ -9,6 +9,8 @@
 
 Built for **Agent Stack 48**, track *Tools & Toolkits for AI Agents*, with **Wellknown**, **Sandcovery** and **BoxLite**.
 
+Also built for the **Human+Tech Week** special track, area 04 *Human+AI Collaboration & Trust*: a person, never the agent, approves every tool before it can be used ([how](#a-person-stays-in-charge)).
+
 <!-- Live demo: add the link here once it is deployed. -->
 <!-- Demo video: add the link here once it is recorded. -->
 

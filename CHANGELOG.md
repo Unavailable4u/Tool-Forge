@@ -7,6 +7,12 @@ All notable changes are listed here, newest first. The version is in `pyproject.
 
 The first release that can commit measurements. Nothing is committed yet: a figure is accepted only with the run that produced it.
 
+### Deploy files for the public demo
+
+* `deploy/showcase.Dockerfile` builds the website and serves it with the read-only dashboard from `showcase-data/`; `render.yaml` is a Render
+  blueprint for it (`docs/DEPLOY_SHOWCASE.md`). The build context now includes `site/` and `docs/`.
+* The README names the Human+Tech Week track next to the main one.
+
 ### Public read-only demo, one logo
 
 Added after the notes below were written; the version number did not change.

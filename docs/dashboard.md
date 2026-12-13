@@ -99,6 +99,8 @@ To publish it, set `TOOLFORGE_SHOWCASE_PUBLIC_HOST` (the host name visitors use)
 everybody will be able to read, so look through it first). The port comes from `--port`, else `PORT`, else 8080. Put it behind the
 hosting platform's TLS. `/healthz` answers `ok` for health checks. It has no rate limit of its own.
 
+[DEPLOY_SHOWCASE.md](DEPLOY_SHOWCASE.md) has the Dockerfile, the Render blueprint and the steps.
+
 ### Demo data
 
 `showcase-data/` is what the public demo shows. Make it **on the machine that holds your real results** (your registry, your Sandcovery and

@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-BINARY_SUFFIXES = {".png", ".gz", ".tfbundle", ".zip", ".ico", ".jpg", ".jpeg", ".woff", ".woff2"}
+BINARY_SUFFIXES = {".png", ".gz", ".tfbundle", ".zip", ".ico", ".jpg", ".jpeg", ".woff", ".woff2", ".sqlite3"}
 SECRET_SHAPES = [
     r"AKIA[0-9A-Z]{16}",
     r"gh[pousr]_[A-Za-z0-9]{20,}",

@@ -1,0 +1,11 @@
+# Render Blueprint for the public demo (docs/DEPLOY_SHOWCASE.md). Render builds deploy/showcase.Dockerfile from this repository.
+# No secret is stored here. Render sets PORT and RENDER_EXTERNAL_HOSTNAME; the entrypoint reads both. Never set TOOLFORGE_DASHBOARD_TOKEN on
+# this service: the showcase refuses to start with it, because that token is an admin's.
+services:
+  - type: web
+    name: toolforge-showcase
+    runtime: docker
+    plan: free
+    dockerfilePath: ./deploy/showcase.Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
