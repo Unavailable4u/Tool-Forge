@@ -14,3 +14,4 @@
 *.png binary
 *.gz binary
 *.tfbundle binary
+*.sqlite3 binary

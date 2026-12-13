@@ -99,6 +99,28 @@ To publish it, set `TOOLFORGE_SHOWCASE_PUBLIC_HOST` (the host name visitors use)
 everybody will be able to read, so look through it first). The port comes from `--port`, else `PORT`, else 8080. Put it behind the
 hosting platform's TLS. `/healthz` answers `ok` for health checks. It has no rate limit of its own.
 
+### Demo data
+
+`showcase-data/` is what the public demo shows. Make it **on the machine that holds your real results** (your registry, your Sandcovery and
+BoxLite second opinions, your attack and benchmark runs); nothing in it is written by hand:
+
+```bash
+python scripts/export_showcase_data.py            # ~/.toolforge (or TOOLFORGE_HOME) and ./runs  ->  ./showcase-data
+python scripts/export_showcase_data.py --check    # again before a commit; also run by pytest once the folder is committed
+python -m toolforge.showcase --data showcase-data
+```
+
+It copies only what the showcase reads (the registry, the packages the registry lists, their ledgers and Blast Radius reports, second opinions,
+approval files, and the newest attack and benchmark result) and writes a `MANIFEST.json` with the SHA-256 of each file, so a later change by hand
+is noticed. The registry copy is cleaned: session rows, the stored arguments of failed calls and the session link on calls are removed, and the
+file is vacuumed so the text is not left behind (`--drop-demand` also removes what agents searched for and did not find). **It writes nothing** if a
+file holds a secret-shaped string, the value of a `*KEY`, `*TOKEN`, `*SECRET` or `*PASSWORD` variable from your environment or a `.env` file, or a
+path with your user name, and it reports where, never what. It does not edit a file to make a finding go away, because a ledger is hash-chained.
+`operators.json`, `keys/` and `.env` are never read. The names of the people who decided approvals are printed, because they will be public.
+
+Only the newest attack result and the newest benchmark summary are copied: the dashboard shows the newest file by modification time, and a git
+checkout gives every file the same time.
+
 ## What is on the page
 
 * **Registry**: every tool with its active version, how many versions are in each status, the success rate and a description; search by

@@ -15,6 +15,8 @@ Added after the notes below were written; the version number did not change.
   cannot change anything. It shows a temporary copy of a data folder (`docs/dashboard.md`).
 * The dashboard no longer offers action buttons to a `viewer`.
 * The README, website, social image and dashboard now show the same logo.
+* `scripts/export_showcase_data.py` makes `showcase-data/`, the folder the public demo shows, from your own data folder and refuses to write it
+  when a secret or a personal path is found (`docs/dashboard.md`). `--check` re-verifies it.
 
 ### Challenger cases can carry input files
 
