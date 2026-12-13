@@ -434,6 +434,26 @@ ul.plain { list-style: none; padding: 0; margin: 0; }
 .modal { position: fixed; inset: 0; background: rgb(15 13 12 / 72%); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 1.5rem; }
 .modal:not(:empty) { display: flex; }
 
+/* ---- guided tour (tour.js) --------------------------------------------------------------------------------------------- */
+.tour-start { position: fixed; right: 1.25rem; bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px)); z-index: 150; border-radius: 999px; box-shadow: var(--shadow); }
+.touring .tour-start { display: none; }
+.tour { position: fixed; right: 1.25rem; bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px)); z-index: 200; width: min(26rem, calc(100% - 2.5rem)); max-height: 55vh; overflow: auto; padding: 1rem 1.15rem; background: var(--raised); border: 1px solid var(--rule-2); border-top: 3px solid var(--accent); border-radius: 12px; box-shadow: 0 18px 48px -16px rgb(22 18 14 / 55%); }
+.tour-count { margin: 0; font-size: 0.82rem; color: var(--ink-3); }
+.tour-title { margin: 0.1rem 0 0.4rem; font-size: 1.2rem; }
+.tour-title:focus { outline: none; }
+.tour-text { margin: 0 0 0.8rem; }
+.tour-buttons { display: flex; gap: 0.5rem; justify-content: flex-end; }
+.tour-skip { margin-right: auto; }
+.tour-target { outline: 3px solid var(--accent); outline-offset: 6px; border-radius: 10px; }
+.tour-example { margin-top: 1.5rem; border-style: dashed; }
+.tour-example h3, .tour-example h4 { margin: 0.8rem 0 0.4rem; }
+.tour-example-flag { margin: 0; padding: 0.5rem 0.75rem; border-radius: 8px; background: var(--warn-wash); border: 1px solid var(--warn-fill); }
+.tour-label { font-weight: 700; margin-bottom: 0.2rem; }
+@media (max-width: 820px) {
+  .tour { left: 0.5rem; right: 0.5rem; bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px)); width: auto; }
+  .tour-start { right: 0.75rem; bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); }
+}
+
 /* ---- narrow screens ---------------------------------------------------------------------------------------------------- */
 @media (max-width: 1040px) {
   .header-inner { padding-top: 0.7rem; align-items: flex-start; }

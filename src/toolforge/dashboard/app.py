@@ -64,6 +64,7 @@ STATIC_FILES = {
     "index.html": "text/html; charset=utf-8",
     "app.js": "text/javascript; charset=utf-8",
     "viz.js": "text/javascript; charset=utf-8",
+    "tour.js": "text/javascript; charset=utf-8",
     "style.css": "text/css; charset=utf-8",
     # The page's typefaces (Besley, Source Serif 4, IBM Plex Mono; SIL OFL, see NOTICE.md), served from here so `font-src 'self'` is enough.
     "besley.woff2": "font/woff2",

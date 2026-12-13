@@ -161,6 +161,10 @@ checkout gives every file the same time.
 A report that was never stored, a ledger that cannot be verified here and a number that was not measured are shown as gaps. A tick never
 stands for something that was not checked.
 
+**Show me around** (bottom right) is a short guided tour of these pages: the registry, one version's gates and second opinion, the Partners
+page, the approval brief and the ledger check. It moves between the real pages, blocks nothing, and ends with Skip or Escape. It only reads.
+When there is no approval request, it adds a made-up brief to the Approvals page for that step, labelled as an example.
+
 ## The pictures
 
 Four things are drawn, as SVG written by `static/viz.js`; there is no chart library and no image file. Each is drawn from the same data as

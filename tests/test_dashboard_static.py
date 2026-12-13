@@ -52,8 +52,12 @@ def test_the_script_has_no_html_or_code_sink(sink: str, script: Path) -> None:
 
 
 def test_every_script_is_loaded_by_the_page_and_none_sets_a_style_attribute() -> None:
-    assert [p.name for p in SCRIPTS] == ["app.js", "viz.js"]
+    assert [p.name for p in SCRIPTS] == ["app.js", "tour.js", "viz.js"]
     assert HTML.index('src="/static/viz.js"') < HTML.index('src="/static/app.js"'), "app.js uses window.Viz"
+    tour = code_only((STATIC / "tour.js").read_text(encoding="utf-8"))
+    assert HTML.index('src="/static/tour.js"') < HTML.index('src="/static/app.js"'), "app.js uses window.Tour"
+    assert ".srcdoc" not in tour and "style:" not in tour and "'style'" not in tour
+    assert "fetch(" not in tour, "the tour reads only through the api() it is handed"
     code = code_only((STATIC / "viz.js").read_text(encoding="utf-8"))
     assert ".srcdoc" not in code and "style:" not in code and "'style'" not in code
     assert "fetch(" not in code, "the pictures draw what they are given"
@@ -98,7 +102,12 @@ def test_a_hash_is_the_only_thing_the_script_navigates_with() -> None:
 def test_the_page_files_are_packaged_and_the_server_returns_them(tmp_path) -> None:
     with Registry(tmp_path / "home") as registry:
         _, client, _ = make_dashboard(tmp_path, registry)
-        for name, kind in (("app.js", "javascript"), ("viz.js", "javascript"), ("style.css", "css")):
+        for name, kind in (
+            ("app.js", "javascript"),
+            ("tour.js", "javascript"),
+            ("viz.js", "javascript"),
+            ("style.css", "css"),
+        ):
             res = client.get(f"/static/{name}")
             assert (
                 res.status_code == 200

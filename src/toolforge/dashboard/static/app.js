@@ -159,7 +159,7 @@
     const present = ([status]) => known.includes(status) && (count(status) > 0 || ['verifying', 'pending_approval', 'active', 'rejected', 'quarantined'].includes(status));
     const line = [];
     for (const item of MAIN_LINE.filter(present)) line.push(line.length ? el('i', { class: 'flow-link', 'aria-hidden': 'true' }) : null, stage(item));
-    return el('div', { class: 'flow', role: 'group', 'aria-label': 'versions by status' },
+    return el('div', { class: 'flow', role: 'group', 'aria-label': 'versions by status', 'data-tour': 'flow' },
       el('div', { class: 'flow-group main-line' }, el('span', { class: 'flow-title' }, 'How far each version has come'), el('div', { class: 'flow-line' }, line)),
       el('div', { class: 'flow-group set-aside' }, el('span', { class: 'flow-title' }, 'Set aside'), el('div', { class: 'flow-line' }, SET_ASIDE.filter(present).map(stage))));
   }
@@ -229,18 +229,17 @@
     if (v.plan) sections.push(el('h3', {}, 'Plan steps'), el('ol', {}, v.plan.map((line) => el('li', { class: 'mono' }, line.replace(/^\d+\.\s*/, '')))));
     if (v.approval) sections.push(el('p', {}, 'approval request ', link('#' + v.approval.id, '#/approvals/' + v.approval.id), ' ', badge(v.approval.status)));
 
-    sections.push(el('h3', {}, 'Gates'));
     const cells = Viz.gateStatesFromRows(v.gates, v.approval, v.needs_approval);
-    sections.push(el('div', { class: 'card' }, Viz.gateStrip(cells, gateNames(meta), 'Verification gates of ' + v.label, { enter: true })));
-    sections.push(table(['gate', 'status', 'what it found'], v.gates.map((g) => [g.id + ' ' + g.name, badge(g.status), [g.summary, g.hints.length ? el('ul', {}, g.hints.map((h) => el('li', {}, h))) : null]])));
+    sections.push(el('section', { 'data-tour': 'gates' }, el('h3', {}, 'Gates'),
+      el('div', { class: 'card' }, Viz.gateStrip(cells, gateNames(meta), 'Verification gates of ' + v.label, { enter: true })),
+      table(['gate', 'status', 'what it found'], v.gates.map((g) => [g.id + ' ' + g.name, badge(g.status), [g.summary, g.hints.length ? el('ul', {}, g.hints.map((h) => el('li', {}, h))) : null]]))));
 
-    sections.push(el('h3', {}, 'Second opinion'));
     const so = v.second_opinion;
-    sections.push(so
+    sections.push(el('section', { 'data-tour': 'second-opinion' }, el('h3', {}, 'Second opinion'), so
       ? el('div', {}, el('p', {}, badge(so.status, so.status === 'agreed' ? 'ok' : so.status === 'disagreed' ? 'bad' : 'warn'), ' ', so.provider + ': ' + so.summary),
           so.hints.length ? el('ul', {}, so.hints.map((h) => el('li', {}, h))) : null,
           el('p', { class: 'muted' }, 'checked ', when(so.checked_at), '. Evidence only: it never changes the tool’s status.'))
-      : el('p', { class: 'muted' }, 'Not checked. Run: toolforge corroborate ' + v.label));
+      : el('p', { class: 'muted' }, 'Not checked. Run: toolforge corroborate ' + v.label)));
 
     sections.push(el('h3', {}, 'Blast Radius'));
     const s = rep.summary;
@@ -262,16 +261,15 @@
       } }, 'Show the full report'), holder);
     }
 
-    sections.push(el('h3', {}, 'Ledger'));
     const ledger = el('div', {});
-    sections.push(el('button', { onclick: async () => {
+    sections.push(el('section', { 'data-tour': 'ledger' }, el('h3', {}, 'Ledger'), el('button', { onclick: async () => {
       clear(ledger);
       try {
         const r = await api(base.replace('/versions/', '/ledger/') + '/verify');
         if (!r.measured) { ledger.append(el('p', {}, notMeasured(r.reason), ' ', r.reason)); return; }
         ledger.append(el('p', {}, r.files_total + ' ledger file(s); showing ' + r.files.length), table(['file', 'events', 'chain', 'note'], r.files.map((f) => [f.file, String(f.events), f.chain_ok ? badge('intact', 'ok') : badge('broken', 'bad'), f.problem || f.message])));
       } catch (err) { ledger.append(problem(err)); }
-    } }, 'Verify the hash chain'), ledger);
+    } }, 'Verify the hash chain'), ledger));
 
     sections.push(el('h3', {}, 'Recent calls'));
     sections.push(v.recent_calls.length ? table(['time', 'result', 'harness ms', 'total ms', 'session'], v.recent_calls.map((c) => [link(when(c.ts), '#/calls/' + enc(v.name) + '/' + enc(v.version) + '/' + enc(String(c.id))), c.ok ? badge('ok') : badge(c.error_class || 'failed', 'bad'), String(c.duration_ms), c.total_ms === null || c.total_ms === undefined ? notMeasured('this call was recorded without phase timings') : String(c.total_ms), c.session || ''])) : el('p', { class: 'muted' }, 'No calls recorded.'));
@@ -333,11 +331,11 @@
   async function viewApprovals() {
     const data = await api('/approvals?status=all');
     const n = (st) => data.approvals.filter((a) => a.status === st).length;
-    show(el('h2', {}, 'Approvals'), sub('A tool that asks for network, secrets or a program waits here for a person.'), figures([['waiting for you', String(n('pending')), n('pending') ? 'warn' : ''], ['approved', String(n('approved')), 'ok'], ['denied', String(n('denied')), n('denied') ? 'bad' : '']]), data.approvals.length ? table(['#', 'tool', 'state', 'asked for', 'created'], data.approvals.map((a) => [
+    show(el('h2', {}, 'Approvals'), sub('A tool that asks for network, secrets or a program waits here for a person.'), figures([['waiting for you', String(n('pending')), n('pending') ? 'warn' : ''], ['approved', String(n('approved')), 'ok'], ['denied', String(n('denied')), n('denied') ? 'bad' : '']]), el('div', { 'data-tour': 'approvals' }, data.approvals.length ? table(['#', 'tool', 'state', 'asked for', 'created'], data.approvals.map((a) => [
       link('#' + a.id, '#/approvals/' + a.id), a.label || '', badge(a.status),
       a.requested && a.requested.requested ? ['network: ' + ((a.requested.requested.network || []).join(', ') || 'none'), ' · secrets: ' + ((a.requested.requested.secrets || []).join(', ') || 'none'),
         a.requested.requested.programs ? ' · programs: ' + a.requested.requested.programs.join(', ') : ''] : '',
-      when(a.created_at)])) : el('p', { class: 'muted' }, 'No approval requests.'));
+      when(a.created_at)])) : el('p', { class: 'muted' }, 'No approval requests.')));
   }
 
   function diffRows(diff) {
@@ -358,13 +356,15 @@
     const r = a.requested || {};
     const parts = [el('h2', {}, 'Approval request #' + a.id + ' · ' + (a.label || '')), el('p', {}, badge(a.status), ' version is ', badge(a.version_status || 'unknown'), a.decided_by ? ' · decided by ' + a.decided_by + ' ' + when(a.decided_at) : '')];
     const b = a.brief;
-    if (b) parts.push(el('h3', {}, 'Approval brief'), el('div', { class: 'card' },
+    const asked = []; // the brief and the permission diff: what the person deciding reads first
+    if (b) asked.push(el('h3', {}, 'Approval brief'), el('div', { class: 'card' },
       el('p', {}, el('strong', {}, 'What this tool can do')), el('ul', {}, b.can.map((x) => el('li', {}, x))),
       el('p', {}, el('strong', {}, 'What was checked')), el('ul', {}, b.tested.map((x) => el('li', {}, x))),
       el('p', {}, b.made),
       b.if_approved ? el('p', {}, el('strong', {}, 'If you approve: '), b.if_approved) : null));
-    parts.push(el('h3', {}, 'What it asks for' + (r.permission_diff && r.permission_diff.against ? ' (compared with ' + r.permission_diff.against + ')' : ' (no active version to compare with)')));
-    parts.push(el('div', { class: 'card' }, diffRows(r.permission_diff)));
+    asked.push(el('h3', {}, 'What it asks for' + (r.permission_diff && r.permission_diff.against ? ' (compared with ' + r.permission_diff.against + ')' : ' (no active version to compare with)')));
+    asked.push(el('div', { class: 'card' }, diffRows(r.permission_diff)));
+    parts.push(el('section', { 'data-tour': 'approval' }, asked));
     if (r.description) parts.push(el('p', {}, r.description_scan && r.description_scan.suspected ? el('span', { class: 'badge flag' }, 'flagged') : null, ' ', r.description));
     if (r.brokers && Object.keys(r.brokers).length) parts.push(table(['secret', 'broker'], Object.entries(r.brokers).map(([k, b]) => [k, b.configured ? 'configured' : el('span', { class: 'nm' }, 'not configured')])));
     if (r.live_examples) parts.push(el('div', { class: 'notice' }, r.live_examples + ' live example(s). Approving them needs a sandbox, which a web request does not start: approve from the command line with `toolforge approvals approve`.'));
@@ -485,7 +485,7 @@
     return out;
   }
   function liveRun() {
-    const box = el('div', { class: 'card' }, el('strong', {}, 'Watch a sandbox check a tool, now'), el('p', { class: 'muted' }, 'Asking the server…'));
+    const box = el('div', { class: 'card', 'data-tour': 'live-run' }, el('strong', {}, 'Watch a sandbox check a tool, now'), el('p', { class: 'muted' }, 'Asking the server…'));
     const fill = (info) => {
       clear(box);
       box.append(el('strong', {}, 'Watch a sandbox check a tool, now'));
@@ -541,9 +541,9 @@
       when(o.checked_at),
       badge('recorded', 'verified')]);
     const parts = [el('h2', {}, 'Partners'), sub('Where ToolForge asks Wellknown, Sandcovery and BoxLite, and what they said.')];
-    parts.push(el('h3', {}, 'Second opinions'),
+    parts.push(el('section', { 'data-tour': 'opinions' }, el('h3', {}, 'Second opinions'),
       el('p', { class: 'muted' }, 'Sandcovery re-runs a tool’s own tests in a sandbox that is not ToolForge’s; BoxLite is asked only when the first provider could not check. The result is evidence for the person approving. It never changes a tool’s status, and “skipped” means nothing was checked.'),
-      rows.length ? table(['tool', 'checked by', 'result', 'what it said', 'checked', 'source'], rows) : el('p', { class: 'muted' }, 'No second opinion has been recorded. Run: toolforge corroborate <name@version>'));
+      rows.length ? table(['tool', 'checked by', 'result', 'what it said', 'checked', 'source'], rows) : el('p', { class: 'muted' }, 'No second opinion has been recorded. Run: toolforge corroborate <name@version>')));
     if (demo) parts.push(liveRun());
     parts.push(el('h3', {}, 'Find what already exists (Wellknown)'),
       el('p', { class: 'muted' }, 'Before an agent builds a tool it can ask the Wellknown index whether one exists (forge_discover). ToolForge keeps no Wellknown results, so nothing about it is recorded here.'));
@@ -786,6 +786,15 @@
       sync();
     });
   }
+  // "Show me around" (static/tour.js). It reads through api(), so it uses the token in use and can change nothing.
+  function initTour() {
+    const button = document.getElementById('tour-button');
+    button.addEventListener('click', async () => {
+      try {
+        await window.Tour.start({ get: (path) => api(path), isDemo: () => demo, opener: button });
+      } catch (err) { if (err.status !== 401) main.prepend(problem(err)); }
+    });
+  }
   async function start() {
     if (!token) {
       const offered = await demoToken();
@@ -798,5 +807,6 @@
     await route();
   }
   initTheme();
+  initTour();
   start();
 })();

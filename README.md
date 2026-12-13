@@ -11,7 +11,7 @@ Built for **Agent Stack 48**, track *Tools & Toolkits for AI Agents*, with **Wel
 
 Also built for the **Human+Tech Week** special track, area 04 *Human+AI Collaboration & Trust*: a person, never the agent, approves every tool before it can be used ([how](#a-person-stays-in-charge)).
 
-<!-- Live demo: add the link here once it is deployed. -->
+**Live demo: <https://toolforge-showcase.onrender.com/>** (read-only, no sign-in). Open the [dashboard](https://toolforge-showcase.onrender.com/dashboard) and press **Show me around** for a short guided tour.
 <!-- Demo video: add the link here once it is recorded. -->
 
 [Partner usage](#how-toolforge-uses-wellknown-sandcovery-and-boxlite) · [Human oversight](#a-person-stays-in-charge) · [Quick start](#quick-start) · [Architecture](docs/ARCHITECTURE.md)

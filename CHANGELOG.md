@@ -7,6 +7,11 @@ All notable changes are listed here, newest first. The version is in `pyproject.
 
 The first release that can commit measurements. Nothing is committed yet: a figure is accepted only with the run that produced it.
 
+### Guided tour inside the dashboard
+
+* **Show me around** walks the real pages: the registry, one version's gates and second opinion, the Partners page, the approval brief and the
+  ledger check. It can be skipped at any time. With no approval request in the data it shows a made-up brief, labelled as an example.
+
 ### Live second opinion on the public demo
 
 * The Partners page can re-run `csv_summary`'s tests at Sandcovery while you watch, or with a simulated Sandcovery outage that BoxLite takes over
