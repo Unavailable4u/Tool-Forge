@@ -1,0 +1,351 @@
+/* The Stage's layout and the looks of the state classes. Three columns from 1100 px, two from 760 px, tabs below that.
+   data-pane on #stg-frame names the one right-column pane that shows; data-tab matters only on a phone. Proven by
+   tests/test_stage_css.py. */
+
+/* A rule that sets `display` would otherwise beat the `hidden` attribute. */
+#stage [hidden] {
+  display: none !important;
+}
+
+#stg-label {
+  margin: 1.5rem 0 0.25rem;
+  font: 600 0.9rem/1.5 var(--sans);
+}
+
+#stg-badge {
+  margin: 0;
+  color: var(--stg-dim);
+  font: 400 0.82rem/1.5 var(--mono);
+}
+
+#stg-frame {
+  position: relative;
+  margin-top: var(--stg-gap);
+  padding: var(--stg-gap);
+  border: 1px solid var(--stg-line);
+  border-radius: var(--stg-radius);
+  color: var(--stg-ink);
+  font-family: var(--sans);
+}
+
+#stg-status {
+  grid-area: status;
+  margin: 0;
+  color: var(--stg-dim);
+  font: 600 0.82rem/1.5 var(--mono);
+}
+
+#stg-scene {
+  position: relative;
+  grid-area: scene;
+  min-width: 0;
+  color: var(--stg-ink);
+}
+
+#stg-scene > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+#stg-gates {
+  grid-area: gates;
+  min-width: 0;
+}
+
+#stg-controls {
+  grid-area: controls;
+  min-width: 0;
+}
+
+#stg-pane-chat {
+  grid-area: chat;
+  overflow: auto;
+  font-family: var(--serif);
+}
+
+#stg-pane-notes {
+  grid-area: notes;
+  overflow: hidden;
+}
+
+#stg-pane-chat,
+#stg-pane-notes,
+#stg-pane-ledger,
+#stg-pane-blast,
+#stg-pane-code,
+#stg-pane-operator,
+#stg-pane-tamper,
+#stg-pane-session,
+#stg-pane-reuse {
+  min-width: 0;
+  min-height: 0;
+}
+
+#stg-pane-ledger,
+#stg-pane-blast,
+#stg-pane-code,
+#stg-pane-operator,
+#stg-pane-tamper,
+#stg-pane-session,
+#stg-pane-reuse {
+  grid-area: side;
+  overflow: hidden;
+}
+
+#stg-pane-ledger {
+  overflow: auto;
+  font-family: var(--mono);
+}
+
+#stg-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (min-width: 760px) {
+  #stg-frame {
+    display: grid;
+    gap: var(--stg-gap);
+    height: var(--stg-pane-h);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "status status"
+      "scene side"
+      "gates side"
+      "chat notes"
+      "controls controls";
+  }
+
+  #stg-pane-ledger,
+  #stg-pane-blast,
+  #stg-pane-code,
+  #stg-pane-operator,
+  #stg-pane-tamper,
+  #stg-pane-session,
+  #stg-pane-reuse {
+    display: none;
+  }
+
+  #stg-frame:not([data-pane]) #stg-pane-ledger,
+  #stg-frame[data-pane="ledger"] #stg-pane-ledger,
+  #stg-frame[data-pane="blast"] #stg-pane-blast,
+  #stg-frame[data-pane="code"] #stg-pane-code,
+  #stg-frame[data-pane="operator"] #stg-pane-operator,
+  #stg-frame[data-pane="tamper"] #stg-pane-tamper,
+  #stg-frame[data-pane="session"] #stg-pane-session,
+  #stg-frame[data-pane="reuse"] #stg-pane-reuse {
+    display: block;
+  }
+}
+
+@media (min-width: 1100px) {
+  #stg-frame {
+    grid-template-columns: minmax(0, 28fr) minmax(0, 44fr) minmax(0, 28fr);
+    grid-template-areas:
+      "status status status"
+      "chat scene side"
+      "chat gates side"
+      "chat notes side"
+      "controls controls controls";
+  }
+}
+
+@media (max-width: 759px) {
+  #stg-frame {
+    display: flex;
+    flex-direction: column;
+    gap: var(--stg-gap);
+  }
+
+  #stg-scene {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    order: 1;
+    height: 42vh;
+    background: var(--stg-surface);
+  }
+
+  #stg-scene > svg {
+    height: 100%;
+  }
+
+  #stg-gates {
+    order: 2;
+  }
+
+  #stg-pane-chat,
+  #stg-pane-notes,
+  #stg-pane-ledger,
+  #stg-pane-blast,
+  #stg-pane-code,
+  #stg-pane-operator,
+  #stg-pane-tamper,
+  #stg-pane-session,
+  #stg-pane-reuse {
+    display: none;
+    order: 3;
+    max-height: var(--stg-pane-h);
+  }
+
+  #stg-frame:not([data-tab]) #stg-pane-chat,
+  #stg-frame[data-tab="chat"] #stg-pane-chat,
+  #stg-frame[data-tab="notes"] #stg-pane-notes,
+  #stg-frame[data-tab="ledger"]:not([data-pane]) #stg-pane-ledger,
+  #stg-frame[data-tab="ledger"][data-pane="ledger"] #stg-pane-ledger,
+  #stg-frame[data-tab="ledger"][data-pane="blast"] #stg-pane-blast,
+  #stg-frame[data-tab="ledger"][data-pane="code"] #stg-pane-code,
+  #stg-frame[data-tab="ledger"][data-pane="operator"] #stg-pane-operator,
+  #stg-frame[data-tab="ledger"][data-pane="tamper"] #stg-pane-tamper,
+  #stg-frame[data-tab="ledger"][data-pane="session"] #stg-pane-session,
+  #stg-frame[data-tab="ledger"][data-pane="reuse"] #stg-pane-reuse {
+    display: block;
+  }
+
+  #stg-controls {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    order: 4;
+    background: var(--stg-surface);
+  }
+}
+
+/* ---- state classes: HTML parts take an outline, scene parts a stroke ---- */
+
+#stage .is-idle:not(g) {
+  outline: 1px solid var(--stg-line);
+}
+
+#stage .is-pending:not(g) {
+  outline: 1px solid var(--stg-line);
+  color: var(--stg-dim);
+}
+
+#stage .is-active:not(g) {
+  outline: 3px solid var(--stg-ink);
+}
+
+#stage .is-working:not(g) {
+  outline: 2px dashed var(--stg-indigo);
+}
+
+#stage .is-passed:not(g) {
+  outline: 2px solid var(--stg-pass);
+}
+
+#stage .is-failed:not(g) {
+  outline: 4px solid var(--stg-fail);
+}
+
+#stage .is-skipped:not(g) {
+  outline: 2px dotted var(--stg-warn);
+  background-image: repeating-linear-gradient(45deg, transparent 0 6px, var(--stg-line) 6px 8px);
+}
+
+#stage .is-dim {
+  opacity: 0.35;
+}
+
+#stage .is-open:not(g) {
+  border-style: dashed;
+}
+
+#stage .is-alarm:not(g) {
+  outline: 3px double var(--stg-fail);
+}
+
+#stg-scene .is-idle > .stg-outline,
+#stg-scene .stg-outline.is-idle {
+  stroke-width: 2;
+}
+
+#stg-scene .is-pending > .stg-outline,
+#stg-scene .stg-outline.is-pending {
+  stroke: var(--stg-dim);
+  stroke-width: 1;
+}
+
+#stg-scene .is-active > .stg-outline,
+#stg-scene .stg-outline.is-active {
+  stroke-width: 4;
+}
+
+#stg-scene .is-working > .stg-outline,
+#stg-scene .stg-outline.is-working {
+  stroke: var(--stg-indigo);
+  stroke-width: 3;
+  stroke-dasharray: 8 5;
+}
+
+#stg-scene .is-passed > .stg-outline,
+#stg-scene .stg-outline.is-passed {
+  stroke: var(--stg-pass);
+  stroke-width: 3;
+  stroke-dasharray: none;
+}
+
+#stg-scene .is-failed > .stg-outline,
+#stg-scene .stg-outline.is-failed {
+  stroke: var(--stg-fail);
+  stroke-width: 6;
+}
+
+/* SVG has no gradient fill without a reference, so the hatch here is a dotted outline; the glyph draws the rest */
+#stg-scene .is-skipped > .stg-outline,
+#stg-scene .stg-outline.is-skipped {
+  stroke: var(--stg-warn);
+  stroke-width: 3;
+  stroke-dasharray: 3 5;
+}
+
+#stg-scene .is-open > .stg-outline {
+  stroke-width: 3;
+}
+
+#stg-scene .is-alarm > .stg-outline,
+#stg-scene .stg-outline.is-alarm {
+  stroke: var(--stg-fail);
+  stroke-width: 4;
+}
+
+#stg-scene .stg-glyph path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#stg-scene .is-passed > .stg-glyph {
+  color: var(--stg-pass);
+}
+
+#stg-scene .is-failed > .stg-glyph {
+  color: var(--stg-fail);
+}
+
+#stg-scene .is-skipped > .stg-glyph {
+  color: var(--stg-warn);
+}
+
+/* the packet on the wire: hidden while dim */
+#stg-wire > .is-dim {
+  opacity: 0;
+}
+
+#stg-wire > g rect {
+  fill: var(--stg-surface);
+  stroke: var(--stg-indigo);
+  stroke-width: 2;
+}
+
+#stg-wire > g text {
+  fill: var(--stg-ink);
+}

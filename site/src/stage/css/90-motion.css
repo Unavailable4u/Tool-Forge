@@ -1,0 +1,177 @@
+/* The Stage's motion (stage-guide/02-STYLE-AND-MOTION.md). Every use of a keyframe is inside a no-preference block, and the reduce
+   block stops everything but a short fade. Movement is transform and opacity only. Proven by tests/test_stage_css.py. */
+
+@keyframes stg-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes stg-draw {
+  from {
+    stroke-dashoffset: 60;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes stg-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-4px);
+  }
+  40%,
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes stg-hatch-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes stg-wall {
+  from {
+    stroke-dasharray: 0 1400;
+  }
+  to {
+    stroke-dasharray: 1400 0;
+  }
+}
+
+@keyframes stg-burst {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.35);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes stg-desk {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes stg-line-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes stg-flash {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.2;
+  }
+}
+
+@keyframes stg-wave {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #stage .is-working {
+    animation: stg-pulse 1.3s ease-in-out infinite;
+  }
+
+  #stg-scene .is-passed > .stg-glyph path,
+  #stg-scene .is-failed > .stg-glyph path {
+    stroke-dasharray: 60;
+    animation: stg-draw 400ms ease-out both;
+  }
+
+  #stage .is-failed {
+    animation: stg-shake 450ms ease-out 1;
+  }
+
+  #stage .is-skipped {
+    animation: stg-hatch-fade 300ms linear 1;
+  }
+
+  #stg-room.is-open > rect.stg-outline {
+    animation: stg-wall 900ms ease-out 1;
+  }
+
+  /* on the drawing, not the group: a decoy group carries its place in a transform attribute */
+  #stg-scene .is-alarm > .stg-outline,
+  #stage .stg-burst {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: stg-burst 600ms ease-in-out 1;
+  }
+
+  #stage .stg-desk-in {
+    animation: stg-desk 500ms ease-out both;
+  }
+
+  #stage .stg-line-in {
+    animation: stg-line-in 250ms ease-out both;
+  }
+
+  /* set --stg-i to the block's place: each starts 80 ms after the one before */
+  #stage .stg-flash {
+    animation: stg-flash 250ms linear calc(var(--stg-i, 0) * 80ms) 1;
+  }
+
+  #stage .stg-wave {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: stg-wave 3.6s ease-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #stage * {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  #stage .stg-fade {
+    transition: opacity 100ms linear !important;
+  }
+}

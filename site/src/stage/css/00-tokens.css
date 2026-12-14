@@ -1,0 +1,32 @@
+/* The Stage's tokens. Aliases of the site's colours, plus the one new indigo (a gate being worked). The stage sits in a .room band,
+   which redefines the site's tokens on the same element, so the aliases follow it. Proven by tests/test_stage_css.py. */
+
+#stage {
+  --stg-indigo: #24307a;
+  --stg-pass: var(--pass);
+  --stg-fail: var(--fail);
+  --stg-warn: var(--warn);
+  --stg-line: var(--line);
+  --stg-ink: var(--fg);
+  --stg-dim: var(--muted);
+  --stg-surface: var(--surface);
+  --stg-accent: var(--accent);
+  --stg-radius: 4px;
+  --stg-gap: 0.75rem;
+  --stg-pane-h: 720px;
+}
+
+:root[data-theme="dark"] #stage {
+  --stg-indigo: #a3b0ff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) #stage {
+    --stg-indigo: #a3b0ff;
+  }
+}
+
+/* last, so it wins: the band is dark in both themes */
+#stage.room {
+  --stg-indigo: #a3b0ff;
+}
