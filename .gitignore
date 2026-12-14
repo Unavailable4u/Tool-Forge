@@ -11,6 +11,8 @@ dist/
 build/
 .toolforge/
 runs/
+# ...but the demo data keeps its own runs/ (scripts/export_showcase_data.py)
+!showcase-data/runs/
 *.tfbundle
 node_modules/
 .DS_Store

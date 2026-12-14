@@ -17,9 +17,9 @@ dashboard and an agent has no route to it: an agent can ask for approval, only a
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `TOOLFORGE_DASHBOARD_HOST` | `127.0.0.1` | Address to bind. Anything that is not loopback needs the token or the command **refuses to start**. |
+| `TOOLFORGE_DASHBOARD_HOST` | `127.0.0.1` | Address to bind. Anything that is not loopback needs a token (an operator, or the legacy token) or the command **refuses to start**. |
 | `TOOLFORGE_DASHBOARD_PORT` | `8787` | Port. |
-| `TOOLFORGE_DASHBOARD_TOKEN` | none | Bearer token for everything under `/api`. Read from the environment only, never printed. |
+| `TOOLFORGE_DASHBOARD_TOKEN` | none | **Deprecated.** One shared bearer token that acts as an admin named `legacy`. Use named operators instead (below). Read from the environment only, never printed. |
 | `TOOLFORGE_DASHBOARD_ALLOWED_HOSTS` | none | Extra `Host` values (comma separated), for another name or a reverse proxy. |
 | `TOOLFORGE_DASHBOARD_ALLOWED_ORIGINS` | none | Extra `Origin` values (comma separated). |
 
@@ -37,13 +37,116 @@ difference is. Two things differ because a browser is the client:
 There is no encryption. Beyond a trusted network, put a TLS-terminating proxy in front of it. A loopback address protects against other
 machines, not against other users or programs on this one.
 
+## Operators and roles
+
+This is a small step up from one shared token. It is not a login system: no passwords, no single sign-on, one registry.
+
+```
+toolforge operators add alice --role viewer     # prints alice's token once
+toolforge operators add bob --role admin
+toolforge operators list                        # names, roles, dates; never a token
+toolforge operators revoke alice
+```
+
+`$TOOLFORGE_HOME/operators.json` holds, for each operator, a name, a role, the SHA-256 of the token, when it was made and when it was
+revoked. A token is 256 random bits from `secrets`, shown once by `add` and never stored in clear, so a hash without a salt is enough: there is
+nothing to guess. The file is written in one step with mode `0600`. Names are lower-case, start with a letter, and are never reused (even
+after a revocation), so a name in the history always means one person. `legacy`, `local`, `operator`, `forge`, `agent` and a few more are
+reserved because the history already uses them for things that are not people.
+
+* **`viewer`** reads every page, including `/metrics`, and decides nothing. **`admin`** can also approve, deny, promote, quarantine,
+  release and roll back, and close a session. A viewer who tries gets `403` with the code `read_only_role` before any action runs. Every
+  route that is not a `GET` carries the admin check, and `tests/test_dashboard_operators.py` enumerates the application's routes and fails
+  when a mutating one does not.
+* **A token is compared by its hash, in constant time, against every row** (revoked ones too) before the answer is decided. A revoked token
+  is refused on the next request: the file is re-read when it changes, with no restart. A name added while the dashboard runs works at once.
+* **It fails closed.** With no operator and no legacy token the dashboard is open on a loopback address only (the history then says `local`,
+  a claim). Once the file has held any operator, even if every one is revoked, a token is required: revoking the last operator does not
+  open the dashboard. A file that cannot be read in the documented shape accepts nothing. Beyond loopback the dashboard refuses to start with
+  nothing configured, and if the file is emptied later it answers `401` to everything under `/api` and `/metrics`.
+* **`TOOLFORGE_DASHBOARD_TOKEN` is deprecated.** It still works, as an admin named `legacy`. It is one shared secret, so `by: legacy` proves
+  that someone held that secret and nothing about who. Replace it with named operators and unset it.
+* **The agent's token is separate.** `TOOLFORGE_SERVER_TOKEN` opens the MCP port and never the dashboard, even if the same value is also set
+  as the legacy token or registered as an operator's. An operator token has no route to the MCP port, which compares only its own token.
+* **A token is never logged**, never put in an error and never shown by `repr`; a request header that holds one is redacted if it is logged.
+
+**What the history says.** Events written to `operator.jsonl` gain `by` and `claimed`. An action made on the dashboard carries a token, so
+`by` is the operator's name and `claimed` is `false`: the token was proved. An action made on the **command line** carries no token, so
+`by` is the operating system user and `claimed` is `true`. That is a label the process read from its environment, not proof of who typed it:
+anyone who can run the command can run it as anyone. Read `claimed: true` as "the system says", never as an identity. The same holds for
+`local`, an unauthenticated loopback dashboard. Automatic events (a timed-out request, a runtime quarantine) have no `by`.
+
+**What this does not do.** The file is not hash-chained, so anyone who can write `$TOOLFORGE_HOME` can add an admin, as they could edit the
+registry. Adding and revoking an operator is not itself written to a ledger. There is no expiry, rate limit or lockout. `toolforge registry
+backup` does not include `operators.json` (a token hash is a credential), so after a restore the operators are added again. The page shows
+the same buttons to a viewer; a viewer's click is refused with a message naming the role.
+
+## Public read-only demo
+
+One process serves the website at `/` and this dashboard at `/dashboard`, already signed in as a viewer:
+
+```bash
+python scripts/build_site.py --dashboard-url dashboard      # the website, with its dashboard button
+python -m toolforge.showcase --data ~/.toolforge            # http://127.0.0.1:8080/
+```
+
+At start-up it makes a `viewer` token and hands it to the page (`GET /demo/config`), so a visitor types nothing. The token is public on
+purpose: a viewer is refused on every route that changes anything. It serves a temporary copy of the registry, blobs, ledgers, second
+opinions and approval files; `operators.json`, keys and `.env` are not copied. It refuses to start while `TOOLFORGE_DASHBOARD_TOKEN` is
+set. Recorded data is shown as it was: overdue approval requests are not auto-denied.
+
+To publish it, set `TOOLFORGE_SHOWCASE_PUBLIC_HOST` (the host name visitors use) and `TOOLFORGE_SHOWCASE_DATA` (the folder to show, which
+everybody will be able to read, so look through it first). The port comes from `--port`, else `PORT`, else 8080. Put it behind the
+hosting platform's TLS. `/healthz` answers `ok` for health checks.
+
+The **Partners** page (`#/partners`) lists every saved second opinion (`corroboration/`: tool, provider, result, when, and which provider took over
+when the first could not check), labelled *recorded*. On the public demo it also has a search box for Wellknown, labelled *live*:
+`GET /demo/wellknown?q=` asks the index from the server, so the key (`TOOLFORGE_WELLKNOWN_API_KEY`, with `TOOLFORGE_WELLKNOWN_ENABLED=true` and
+`TOOLFORGE_WELLKNOWN_BASE_URL`) never reaches the browser. The reply carries the client's own status (`ok`, `not_configured`, `refused`,
+`unavailable`, `bad_reply`) or `rate_limited`, and listings are shown as text, with no link. A query is at most 120 characters, a secret-shaped one is
+not sent, and the route allows 6 searches a minute per caller and 30 for everybody (behind a proxy every caller may look like one address; then
+the two limits are one limit). Nothing is stored.
+
+The same page can run a second opinion *live*, when the server has `TOOLFORGE_SANDCOVERY_API_KEY`. `POST /demo/second-opinion` re-runs the tests
+of `csv_summary` (its active version) in a Sandcovery sandbox, with BoxLite as the backup when `TOOLFORGE_BOXLITE_API_KEY` is set. A visitor
+chooses neither the tool nor the providers and sends no code: the only thing accepted is `{"simulate_outage": true|false}`, as JSON, from a page
+of the same host (`Origin` must match `Host`). The simulated outage sends Sandcovery nothing, so BoxLite takes over, and the result is labelled
+as simulated. To protect the credits: one run at a time, 60 seconds between starts and 30 starts in any 24 hours, for all visitors together,
+counted in memory (a restart starts again from zero). Nothing is saved, so the recorded results do not change. `GET` on the same path says whether
+a run is possible and contacts nobody. These two routes, `/demo/wellknown` and `/demo/second-opinion`, are the only ones that reach another service.
+
+[DEPLOY_SHOWCASE.md](DEPLOY_SHOWCASE.md) has the Dockerfile, the Render blueprint and the steps.
+
+### Demo data
+
+`showcase-data/` is what the public demo shows. Make it **on the machine that holds your real results** (your registry, your Sandcovery and
+BoxLite second opinions, your attack and benchmark runs); nothing in it is written by hand:
+
+```bash
+python scripts/export_showcase_data.py            # ~/.toolforge (or TOOLFORGE_HOME) and ./runs  ->  ./showcase-data
+python scripts/export_showcase_data.py --check    # again before a commit; also run by pytest once the folder is committed
+python -m toolforge.showcase --data showcase-data
+```
+
+It copies only what the showcase reads (the registry, the packages the registry lists, their ledgers and Blast Radius reports, second opinions,
+approval files, and the newest attack and benchmark result) and writes a `MANIFEST.json` with the SHA-256 of each file, so a later change by hand
+is noticed. The registry copy is cleaned: session rows, the stored arguments of failed calls and the session link on calls are removed, and the
+file is vacuumed so the text is not left behind (`--drop-demand` also removes what agents searched for and did not find). **It writes nothing** if a
+file holds a secret-shaped string, the value of a `*KEY`, `*TOKEN`, `*SECRET` or `*PASSWORD` variable from your environment or a `.env` file, or a
+path with your user name, and it reports where, never what. It does not edit a file to make a finding go away, because a ledger is hash-chained.
+`operators.json`, `keys/` and `.env` are never read. The names of the people who decided approvals are printed, because they will be public.
+
+Only the newest attack result and the newest benchmark summary are copied: the dashboard shows the newest file by modification time, and a git
+checkout gives every file the same time.
+
 ## What is on the page
 
 * **Registry**: every tool with its active version, how many versions are in each status, the success rate and a description; search by
   name or description and filter by status. A success rate with fewer than five recent calls is drawn hatched and says `not measured`, never `0%`.
 * **Tool**: versions with their kind, who made them, the lineage (which version was derived from which), and a link to each version.
-* **Version**: its kind, permissions (network, secrets, and whether it drives a browser), the steps of a browser plan, the gates with their summaries and hints, the gate history, the stored Blast Radius report (summary, and the full
-  page inside a sandboxed frame), recent calls, a **Verify the hash chain** button that re-reads the ledger files a page at a time and checks each
+* **Version**: its kind, permissions (network, secrets, and whether it drives a browser), the steps of a browser plan, the gate strip and the gates with their summaries and hints, the gate history, the stored Blast Radius report (summary, picture, and the full
+  page inside a sandboxed frame), recent calls (each time links to the call's page, which draws where its time went as a stacked bar and a table; a call
+  without recorded phases says `not measured` and draws nothing), a **Verify the hash chain** button that re-reads the ledger files a page at a time and checks each
   chain, and the operator actions that apply to its status.
 * **Approvals**: the permission diff first (what the version adds to, keeps from and removes from the active one), then, for a browser plan, every step it will run, then the gates, the skipped
   gates, whether each brokered secret has a broker, and what the network allowance does not stop. The diff is the decision, not the description.
@@ -52,11 +155,51 @@ machines, not against other users or programs on this one.
   query, how often, the best match it got, first and last seen, and the `toolforge build` command that would start a build for it, to copy.
   The page runs nothing. The queries are agent text, cleaned by the server and written with `textContent`; what is stored and for how long is
   in [the registry](registry.md#demand-signals). With `TOOLFORGE_DEMAND_RETENTION_DAYS=0` the page says recording is off.
-* **Attack lab** and **Benchmark**: the newest stored result (see below). An attack run is drawn from the file `toolforge attacks run --json` writes: the counts, then one row per attack with its verdict, its evidence and its checks. Only `contained` is green; `breached` is red, and `inconclusive` and `skipped` stay amber, because an attack that could not be judged is not a defence that held.
-* **Live**: new ledger events and finished calls as they happen.
+* **Attack lab** and **Benchmark**: the newest stored result (see below). An attack run is drawn from the file `toolforge attacks run --json` writes: the counts, then one row per attack with its verdict, its evidence and its checks. Only `contained` is green; `breached` is red, and `inconclusive` and `skipped` stay amber, because an attack that could not be judged is not a defence that held. Both pages draw [interval plots](#the-pictures) above their tables.
+* **Live**: one gate strip per verification run on the feed, then new ledger events and finished calls as they happen.
 
 A report that was never stored, a ledger that cannot be verified here and a number that was not measured are shown as gaps. A tick never
 stands for something that was not checked.
+
+**Show me around** (bottom right) is a short guided tour of these pages: the registry, one version's gates and second opinion, the Partners
+page, the approval brief and the ledger check. It moves between the real pages, blocks nothing, and ends with Skip or Escape. It only reads.
+When there is no approval request, it adds a made-up brief to the Approvals page for that step, labelled as an example.
+
+## The pictures
+
+Four things are drawn, as SVG written by `static/viz.js`; there is no chart library and no image file. Each is drawn from the same data as
+the list or table beside it, which stays on the page. A value that was not measured is hatched and says so in words; it is never a zero or a
+tick. Every state is a word and an outline style as well as a colour, each picture has a `<title>` and a `<desc>` that say it in words, nothing
+all text is set with `textContent`. Drawing a picture reads stored or streamed data only. Motion is CSS only, repeats no information that the
+picture does not also show standing still, and is turned off for a reader who asks for reduced motion.
+
+**Gate strip**, drawn as a forge line (Live and Version). Seven stations on a rail, G1 to G7, with the short names from `GATE_INFO`; G7 is a
+round seal. The running station is struck by a hammer, and on Live only a gate that has just changed animates. A cell is `pending`, `running`, `passed`,
+`failed`, `skipped` (dashed) or `unknown` (hatched).
+
+* On **Live**, a strip is built from the events of one verification run (at most the eight newest runs; the page asks for the last 100 events,
+  so an older run may be missing or have gates marked `unknown`). Two runs of one tool are kept apart by the run id in the ledger's file name.
+  `duration_ms` is printed under a finished gate. A gate the run went past without the feed showing a result is `unknown`. After an abort, the
+  gate it stopped on is `unknown` with `run aborted` and the later ones stay `pending`. After a failure the later ones are `pending`, `not run`.
+* G7 has no `forge.gate.*` events: it follows the approval request and the operator's decision, matched by the request's id.
+* On **Version**, the strip is built from the stored gate rows, which have no durations. G7 is the approval request's state, or `skipped`,
+  `not needed` for a version that asks for no approval. Rows left by an older run after a failed gate are not drawn.
+
+**Gate time** (Live, finished runs). One bar split by the measured `duration_ms` of each gate, the slowest one highlighted and named under it.
+With no measured time nothing is drawn.
+
+**Blast Radius** (Version). The tool, a containment wall, and one line out per area the stored report has, each ending at its row: `clean` (the
+line stops at the wall), `found` (with a count, and the line breaks through it), `not applicable` or `not measured`. A row adds up what the containment run and the sampled real calls saw, and takes
+into account every violation the verdict names, so no row is `clean` while the verdict names something in it. A touched decoy is outlined
+heavily and says `DECOY TOUCHED`. An area the picture does not know gets a row under its own name and is never `clean`. When the ledger did not
+verify, the whole picture is hatched with `ledger not verified`, and only what was found keeps its word. With no stored report nothing is drawn.
+
+**Interval plots** (Benchmark and Attack lab). A dot at the rate and a bar for its Wilson 95 percent interval, one row each, on an axis from 0
+to 100 percent, with the rate, the interval and `n` printed. A position is `x = 260 + value × 280` in the drawing's own units, the same as on
+the [website](SITE.md#interval-plots). A row without a rate or an interval is hatched and says `Not measured yet`. The Benchmark page plots the
+configurations, the Attack Lab line and gate G5 against planted defects. The Attack lab page plots one row, the share of attempted attacks that
+were contained (a skipped attack was not attempted), because a stored attack run has no attack classes; its interval is computed in the page
+with the same formula as `bench/stats.py`, and a test compares the two.
 
 ## What it will not do
 
@@ -87,17 +230,25 @@ changed but the ledger line could not be written, the answer is `200` with `ledg
 a retry would be refused: the registry is the truth, the ledger is the history. Overdue approval requests are denied whenever the list or a
 request is read, exactly as every `toolforge approvals` command does first; it can only say no.
 
+## Metrics
+
+`GET /metrics` is Prometheus text, not part of `/api`. It is served only when the listener is bound to a loopback address **and** a
+token is set (an operator, or the legacy token); otherwise it answers `404` with `metrics_disabled`. It needs the same bearer token, checked by `NetGuard` and again by the
+route. Its content, what each metric means and why no tool name or other author text can appear in it are in
+[operations](operations.md).
+
 ## The API
 
 All under `/api`; the token rule above applies.
 
 | Route | Answer |
 | --- | --- |
-| `GET /meta` | version, lifecycle statuses, the gates in plain language, `token_required` |
+| `GET /meta` | version, lifecycle statuses, the gates in plain language, `token_required`, and `operator` (the name, role and `claimed` of the token used) |
 | `GET /tools?q=&status=&limit=&offset=` | tools |
 | `GET /tools/{name}` | versions and lineage |
 | `GET /versions/{name}/{version}` | manifest, permissions, gates with hints, gate history, stats, flags, available actions, recent calls |
-| `GET /versions/{name}/{version}/calls?limit=&before=` | calls, newest first, paged backwards |
+| `GET /versions/{name}/{version}/calls?limit=&before=` | calls, newest first, paged backwards; each has `total_ms` and `phase_ms`, or `null` for "not measured" |
+| `GET /versions/{name}/{version}/calls/{id}` | one call with its `phases` in order, `total_ms` and `unattributed_ms`; `phases` is `null` when none were recorded; a call of another version is a 404 |
 | `GET /versions/{name}/{version}/report?format=json\|html` | the stored Blast Radius report (never generated here) |
 | `GET /ledger/{name}/{version}/verify?limit=&offset=` | hash-chain check of one page of ledger files |
 | `GET /approvals?status=` and `GET /approvals/{id}` | requests, with the permission diff |
@@ -107,7 +258,8 @@ All under `/api`; the token rule above applies.
 | `GET /events?replay=&max_events=` | server-sent events: `ready`, then `ledger` and `call` events |
 
 The event stream is built from the registry's `calls` table and from the ledger files, read from where the last poll stopped. An event is a
-summary (type, actor, time, tool, a few short fields); payloads, call arguments and call results never go on it. A browser's `EventSource` cannot send
+summary (type, actor, time, tool, a few short fields, and for a verification ledger its run id as `run`); payloads, call arguments and call
+results never go on it. A browser's `EventSource` cannot send
 a header, so the page reads the stream with `fetch`.
 
 ## Text that a tool wrote
@@ -116,15 +268,20 @@ A description, a gate hint or a report line is text from a stranger. The server 
 (the same function the MCP server uses), and the page writes it with `textContent` only. `tests/test_dashboard_static.py` fails if the script ever
 gains an HTML sink (`innerHTML`, `insertAdjacentHTML`, `document.write`, `eval` and the rest). The one place server HTML is shown, MiniLocker's own
 rendering of the Blast Radius report, goes into a frame with an empty `sandbox` attribute and is served with a policy that allows no script. The page's
-content-security policy allows scripts from itself only and has no inline script. A description the injection scanner suspects carries a `flagged` badge.
+content-security policy allows scripts from itself only and has no inline script. It allows fonts from itself only (`font-src 'self'`): the
+page is set in Besley, Source Serif 4 and IBM Plex Mono, six files in `static/` that `tests/test_dashboard_static.py` checks are the only thing the stylesheet can load. A description the injection scanner suspects carries a `flagged` badge.
 
 ## Limits
 
 * Ledger events on the live page come from at most the 5,000 most recently changed ledger files per poll; call completions come from the registry and are
   not affected. Ledger verification reads at most 8 MB per file and 100 files per request.
-* The page was checked by reading its source, by `node --check`, and by the tests above, which drive the API. It has not been exercised in a real
-  browser; the planned browser tests do that.
-* One dashboard process, one operator. There are no accounts and no audit of who clicked, only the `operator` actor in the ledger.
+* A real browser exercises mainly the pictures: the Live strip, the Version page's strip and Blast Radius, and the two pages with plots
+  (`tests/browser/test_dashboard_browser.py`, headless Chromium). The rest of the page was checked by reading its source, by `node --check` and
+  by the tests that drive the API.
+* One dashboard process and one registry. Operators are named and have a role, but there are no passwords or accounts, and a command-line name is a claim (see [Operators and roles](#operators-and-roles)).
 
 Proven by `tests/test_dashboard_api.py`, `tests/test_dashboard_security.py`, `tests/test_dashboard_events.py`, `tests/test_dashboard_static.py`,
-`tests/test_dashboard_results.py`, `tests/test_registry_calls.py` and the `token_paths` tests in `tests/test_netguard.py`.
+`tests/test_dashboard_results.py`, `tests/test_dashboard_viz.py` (needs Node), `tests/browser/test_dashboard_browser.py` (needs a browser),
+`tests/test_registry_calls.py`, the `token_paths` tests in `tests/test_netguard.py`, and for operators
+`tests/test_operators.py`, `tests/test_dashboard_operators.py`, `tests/test_cli_operators.py`, `tests/test_netguard_credentials.py` and
+`tests/test_operators_history.py`.

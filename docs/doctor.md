@@ -2,7 +2,7 @@
 
 `toolforge doctor` says whether this machine is ready to run tools in a sandbox, and what to do if not. It reads; it never starts a
 container, never pulls an image and makes no request to a model. The one exception is `--clean`, which removes sandbox containers that are
-left over (see below). Exit code 1 means a required check failed; a failed optional check is shown as a warning.
+left over and idle networks (see below). Exit code 1 means a required check failed; a failed optional check is shown as a warning.
 
 The table is the list in `CHECKS` in `src/toolforge/cli_doctor.py`, in the order the command runs them. `tests/test_release_drift.py`
 fails when the two disagree.
@@ -24,4 +24,5 @@ fails when the two disagree.
 
 `toolforge doctor --clean` removes containers labelled `minilocker=sandbox` that are older than ten minutes, or that belong to a session
 whose server has gone, and marks those sessions lost. A container of a session that is still open is left alone however old it is.
-It does not remove networks or temporary directories: the test suites check for those (`tests/hygiene.py`).
+It then removes MiniLocker's two networks (`minilocker=net`) when no container is attached to them; the next tool that needs them makes
+them again. It does not remove temporary directories: the test suites check for those (`tests/hygiene.py`).

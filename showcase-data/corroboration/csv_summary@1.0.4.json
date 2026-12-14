@@ -1,0 +1,19 @@
+{
+  "checked_at": "2026-12-13T06:19:14Z",
+  "hints": [],
+  "metrics": {
+    "examples_checked": 1,
+    "examples_failed": 0,
+    "examples_live_skipped": 0,
+    "tests_errors": 0,
+    "tests_failed": 0,
+    "tests_failing_with_stub": 5,
+    "tests_passed": 5,
+    "tests_ran": 5,
+    "tests_skipped": 0
+  },
+  "provider": "sandcovery",
+  "ref": "csv_summary@1.0.4",
+  "status": "agreed",
+  "summary": "5 tests passed, the examples matched, and 5 of 5 tests notice when the tool returns nothing"
+}

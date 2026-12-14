@@ -38,6 +38,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from toolforge import schemacheck, textsafety
 from toolforge.errors import LLMBadReply, LLMRefused, LLMUnavailable
 from toolforge.llm import client as llm
+from toolforge.packaging import check_rel_path, text_problem
 from toolforge.verify import checks_dsl, plan_gates, sandboxrun, schemagen
 from toolforge.verify.checks_dsl import Check
 from toolforge.verify.pipeline import GateContext, GateResult, clip, failed, passed, skipped
@@ -48,10 +49,13 @@ DEFAULT_HOST_CASES = 12
 MAX_MODEL_CASES = 40  # cases beyond this are not read
 MAX_RAW_CASES = 200  # entries of the model's list that are looked at at all
 MAX_INPUT_BYTES = 20_000
+MAX_CASE_FILES = 5  # input files one model case may carry
+MAX_CASE_FILE_BYTES = 8 * 1024  # each of them, as text
 BATCH_BUDGET_S = 90
 BUDGET_S = 300  # the model call (its own wall budget is 120 s), the batch (90 s plus grace) and start-up
 HINTED_FAILURES = 3
 MAX_LISTED = 5  # items of each review list that are kept
+DETAIL_CHARS = 1000  # of a file, an expectation or a result kept in a failing case's stored detail
 SHARED_MODEL_NOTE = "challenger shares the builder's model: weaker independence"
 
 # What a prompt may weigh. Characters stand in for tokens (about four per token), so this is roughly 12,000 tokens of tool.
@@ -71,9 +75,23 @@ class ChallengerCase(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     input: dict[str, Any]
+    files: dict[str, str] = Field(default_factory=dict)
     check: Check
     confidence: Literal["high", "medium"]
     rationale: str = Field(max_length=2000)
+
+    @field_validator("files")
+    @classmethod
+    def _input_files(cls, value: dict[str, str]) -> dict[str, str]:
+        """Input files are data for the tool to read: a few small text files under inputs/, the same rule as example files."""
+        if len(value) > MAX_CASE_FILES:
+            raise ValueError("too many files")
+        for key, content in value.items():
+            if check_rel_path(key) is not None or not key.startswith("inputs/"):
+                raise ValueError("a file name must be a safe relative path that starts with inputs/")
+            if len(content.encode("utf-8")) > MAX_CASE_FILE_BYTES or text_problem(content):
+                raise ValueError("a file must be small, clean text")
+        return value
 
     @field_validator("input")
     @classmethod
@@ -188,6 +206,20 @@ def _same_model(challenger: str, builder: str | None) -> bool:
     return bool(builder) and challenger.strip().lower() == (builder or "").strip().lower()
 
 
+def _full_json(value: Any) -> str:
+    try:
+        return clip(json.dumps(value, ensure_ascii=False, sort_keys=True, allow_nan=False), DETAIL_CHARS)
+    except (TypeError, ValueError, RecursionError):
+        return "(not JSON)"
+
+
+def _files_hint(files: dict[str, str]) -> str:
+    try:
+        return clip(json.dumps(files, ensure_ascii=False, sort_keys=True), 190)
+    except (TypeError, ValueError, RecursionError):
+        return "(not JSON)"
+
+
 def _short_input(args: dict[str, Any]) -> str:
     try:
         return clip(json.dumps(args, ensure_ascii=False, sort_keys=True, allow_nan=False), 90)
@@ -222,6 +254,11 @@ class ChallengerGate:
     # -- entry point ----------------------------------------------------------------------------------------------------
 
     def run(self, ctx: GateContext) -> GateResult:
+        if plan_gates.is_screen_plan(ctx):
+            return skipped(
+                "the challenger does not review screen plans, so G5 did not run",
+                ["a screen plan stops at verified_basic; the operator decides on it with that in view"],
+            )
         if plan_gates.is_plan(ctx):
             return skipped(
                 "the challenger does not review browser plans in this release, so G5 did not run",
@@ -271,7 +308,9 @@ class ChallengerGate:
         )
         manifest = ctx.package.manifest
         try:
-            challenger_cases, dropped = self._usable(reply.data, manifest.input_schema)
+            challenger_cases, dropped = self._usable(
+                reply.data, manifest.input_schema, manifest.examples, bool(manifest.permissions.inputs)
+            )
             host = self._host_cases(ctx)
         except schemacheck.SchemaCheckError as exc:
             return failed(
@@ -294,7 +333,17 @@ class ChallengerGate:
 
     # -- cases ----------------------------------------------------------------------------------------------------------
 
-    def _usable(self, data: dict[str, Any], input_schema: Any) -> tuple[list[_Case], dict[str, int]]:
+    def _usable(
+        self, data: dict[str, Any], input_schema: Any, examples: Any = (), declares_inputs: bool = True
+    ) -> tuple[list[_Case], dict[str, int]]:
+        # A model case brings its own files (small text under inputs/). When it brings none but its input is exactly a
+        # manifest example's input, the example's files are the ones the author declared for it, so attach them:
+        # otherwise a case that copies an example fails only because its file is missing, not because the tool is wrong.
+        example_files = {
+            json.dumps(example.input, sort_keys=True, default=str): dict(example.files)
+            for example in examples
+            if example.files
+        }
         dropped = {"invalid": 0, "forbidden_input": 0, "duplicate": 0, "over_limit": 0}
         parsed: list[ChallengerCase] = []
         for raw in data["cases"][:MAX_RAW_CASES]:
@@ -309,7 +358,12 @@ class ChallengerGate:
             if not valid:
                 dropped["forbidden_input"] += 1
                 continue
-            key = json.dumps([case.input, case.check.model_dump(mode="json")], sort_keys=True, default=str)
+            if case.files and not declares_inputs:
+                dropped["forbidden_input"] += 1  # the manifest does not say the tool reads input files
+                continue
+            key = json.dumps(
+                [case.input, case.files, case.check.model_dump(mode="json")], sort_keys=True, default=str
+            )
             if key in seen:
                 dropped["duplicate"] += 1
                 continue
@@ -319,7 +373,13 @@ class ChallengerGate:
             seen.add(key)
             usable.append(
                 _Case(
-                    "challenger", case.input, {}, "", case.check, case.confidence, clip(case.rationale, 300)
+                    "challenger",
+                    case.input,
+                    case.files or example_files.get(json.dumps(case.input, sort_keys=True, default=str), {}),
+                    "",
+                    case.check,
+                    case.confidence,
+                    clip(case.rationale, 300),
                 )
             )
         return usable, dropped
@@ -415,6 +475,8 @@ class ChallengerGate:
         hints: list[str] = []
         for problem in blocking[:HINTED_FAILURES]:
             hints.append(f"input {problem['input']}: expected {problem['expected']} but {problem['reason']}")
+            if problem.get("files"):
+                hints.append(f"with files {_files_hint(problem['files'])}")
             if problem["rationale"]:
                 hints.append(
                     f"the challenger's reason ({problem['confidence']} confidence): {problem['rationale']}"
@@ -469,6 +531,15 @@ class ChallengerGate:
             "confidence": case.confidence,
             "rationale": case.rationale,
         }
+        if case.files:  # what the tool was given to read, so an operator can tell who is right
+            record["files"] = {
+                clip(name, 80): clip(text, DETAIL_CHARS)
+                for name, text in list(case.files.items())[:MAX_CASE_FILES]
+            }
+        if case.check is not None:
+            record["expected_full"] = _full_json(case.check.model_dump(mode="json"))
+        if outcome.ok:
+            record["returned_full"] = _full_json(outcome.result)
         if case.source == "host" or case.check is None:
             if not crashed:
                 return None

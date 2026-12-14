@@ -10,18 +10,19 @@ from site_helpers import REPO, SITE, build_dist, parse
 
 SECTIONS = [
     "top",
+    "partners",
+    "tour",
+    "gates",
+    "oversight",
     "problem",
     "idea",
-    "tour",
     "architecture",
-    "gates",
     "capabilities",
     "features",
     "security",
     "proof",
     "tools",
     "quickstart",
-    "built",
     "limits",
     "faq",
 ]
@@ -69,12 +70,10 @@ def test_the_page_map_is_all_there(page) -> None:
     assert "main" in page.ids
     nav = [a["href"] for a in page.links if a["href"].startswith("#")]
     for target in (
-        "#idea",
+        "#partners",
         "#tour",
-        "#architecture",
-        "#gates",
-        "#features",
-        "#security",
+        "#idea",
+        "#oversight",
         "#proof",
         "#quickstart",
     ):

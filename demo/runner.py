@@ -107,7 +107,9 @@ def describe(event: dict[str, Any]) -> str | None:
         return f"    -> {tool} PROMOTED by the operator"
     if kind == "forge.quarantined":
         return f"    -> {tool} QUARANTINED"
-    if kind.startswith("canary.") or (kind.startswith("forge.") and payload.get("decoy_events")):
+    if kind == "canary.seeded":
+        return "    decoys planted in the sandbox (setup)"
+    if kind.startswith("canary."):
         return f"    !! decoy event in the ledger: {kind}"
     if kind in ("forge.session.opened", "forge.session.rewound", "forge.session.closed"):
         extra = ""

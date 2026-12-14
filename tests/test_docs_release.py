@@ -72,7 +72,7 @@ def test_the_readme_replaced_the_starter_text() -> None:
 def test_the_readme_commits_to_no_measured_number() -> None:
     text = read("README.md")
     assert not re.search(r"\b\d{1,3}(\.\d+)?\s?%", text), "results belong to result files, not to prose"
-    assert "No results are committed" in text
+    assert "Results are committed only with their provenance" in text
 
 
 def test_the_project_summary_is_short_enough_to_paste_into_a_form() -> None:
@@ -101,7 +101,7 @@ def test_known_limitations_keeps_the_format_the_website_parses() -> None:
         "python only",
         "pixel",
         "cold start",
-        "one operator",
+        "a few operators, one registry",
     )
     titles = " ".join(re.findall(r"^\* \*\*(.+?)\.\*\*", read("docs/KNOWN_LIMITATIONS.md"), re.M)).lower()
     for needle in wanted:

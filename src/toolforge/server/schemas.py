@@ -89,6 +89,7 @@ class Permissions(Reply):
     secrets: list[str]
     takes_files: bool
     browser: bool | None = None
+    programs: list[str] | None = None
 
 
 class CallError(Reply):
@@ -130,6 +131,17 @@ class FindOutput(Reply):
     flags: list[str]
     injection_scan: str
     hint: str | None = None
+
+
+class DiscoverOutput(Reply):
+    status: str
+    count: int
+    source: str
+    candidates: list[dict[str, Any]]
+    notice: str
+    note: str | None = None
+    flags: list[str]
+    injection_scan: str
 
 
 class DescribeOutput(Reply):
@@ -377,6 +389,7 @@ class ChainOutput(Reply):
 # One model for every tool in `tools.META_TOOLS`, by tool name. `app.register_tools` checks that the two lists are the same.
 OUTPUT_MODELS: dict[str, type[Reply]] = {
     "forge_find": FindOutput,
+    "forge_discover": DiscoverOutput,
     "forge_describe": DescribeOutput,
     "forge_run": RunOutput,
     "forge_submit": SubmitOutput,
@@ -406,6 +419,7 @@ __all__ = [
     "ChainOutput",
     "ChainStep",
     "DescribeOutput",
+    "DiscoverOutput",
     "FindHit",
     "FindOutput",
     "Gate",

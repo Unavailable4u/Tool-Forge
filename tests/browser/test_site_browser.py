@@ -101,7 +101,7 @@ def test_it_loads_clean_makes_only_local_requests_and_never_scrolls_sideways(
     assert page.requests and all(url.startswith(base_url) for url in page.requests), page.requests
     assert page.evaluate("document.documentElement.scrollWidth") <= width
     assert page.locator("h1").count() == 1
-    assert page.locator("section").count() == 15
+    assert page.locator("section").count() == 16
 
 
 def test_the_theme_toggle_switches_and_remembers(new_page: Any) -> None:
@@ -123,10 +123,10 @@ def test_the_theme_toggle_switches_and_remembers(new_page: Any) -> None:
 def test_the_system_dark_setting_is_followed_and_can_be_overridden(new_page: Any) -> None:
     page = new_page(scheme="dark")
     dark_bg = page.evaluate("getComputedStyle(document.body).backgroundColor")
-    assert dark_bg == "rgb(20, 22, 26)"
+    assert dark_bg == "rgb(15, 13, 12)"
     page.click("#theme-toggle")
     assert page.evaluate("document.documentElement.getAttribute('data-theme')") == "light"
-    assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(246, 243, 238)"
+    assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(245, 240, 230)"
 
 
 def test_the_menu_collapses_on_a_phone_and_works_from_the_keyboard(new_page: Any) -> None:
@@ -142,7 +142,7 @@ def test_the_menu_collapses_on_a_phone_and_works_from_the_keyboard(new_page: Any
     assert not nav.is_visible()
     assert page.evaluate("document.activeElement.id") == "menu-toggle"
     toggle.click()
-    page.click("#site-nav a[href='#gates']")
+    page.click("#site-nav a[href='#oversight']")
     assert toggle.get_attribute("aria-expanded") == "false", "choosing a section closes the menu"
 
 
@@ -174,9 +174,7 @@ def test_the_github_button_is_a_labelled_new_tab_link_with_a_visible_focus_ring(
     assert page.evaluate("parseFloat(getComputedStyle(document.activeElement).outlineWidth)") >= 2
 
 
-@pytest.mark.parametrize(
-    "target", ["idea", "tour", "architecture", "gates", "features", "security", "proof", "quickstart"]
-)
+@pytest.mark.parametrize("target", ["partners", "tour", "idea", "oversight", "proof", "quickstart"])
 def test_each_menu_link_lands_with_the_section_below_the_sticky_header(new_page: Any, target: str) -> None:
     page = new_page(reduced_motion="reduce")
     page.click(f"#site-nav a[href='#{target}']")
@@ -200,9 +198,15 @@ def test_the_copy_button_copies_the_commands(new_page: Any) -> None:
 
 def test_motion_stops_when_the_visitor_asks_for_less(new_page: Any) -> None:
     moving = new_page(reduced_motion="no-preference")
-    assert moving.evaluate("getComputedStyle(document.querySelector('.step-1')).animationName") != "none"
+    assert (
+        moving.evaluate("getComputedStyle(document.querySelector('.step-1'), '::before').animationName")
+        != "none"
+    )
     calm = new_page(reduced_motion="reduce")
-    assert calm.evaluate("getComputedStyle(document.querySelector('.step-1')).animationName") == "none"
+    assert (
+        calm.evaluate("getComputedStyle(document.querySelector('.step-1'), '::before').animationName")
+        == "none"
+    )
     assert calm.evaluate("getComputedStyle(document.documentElement).scrollBehavior") == "auto"
 
 

@@ -29,5 +29,5 @@
   "sandbox": "docker",
   "schema": 1,
   "seed": 7,
-  "toolforge_version": "0.0.1"
+  "toolforge_version": "0.1.0"
 }

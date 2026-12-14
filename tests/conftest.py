@@ -109,6 +109,11 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     if client is not None and before is not None:
         import hygiene
 
+        from toolforge.sandbox.networks import remove_idle_networks
+
+        # The egress tests leave MiniLocker's two networks, which it never removes itself. Those this run made and nothing uses go first;
+        # one with a container still attached stays, and is reported below.
+        remove_idle_networks(client, keep=before.networks)
         hygiene.finish_session(session, client, before)
 
 
@@ -262,6 +267,7 @@ _OWN_IMAGE = {
     "test_server_runtime_probe",
     "test_runtime_image",
     "test_browser_plans",
+    "test_screen_plans",
 }
 
 

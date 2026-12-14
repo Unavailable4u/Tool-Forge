@@ -14,19 +14,21 @@ A number that was not measured is `null` with `measured: false`, never `0`.
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections import Counter, defaultdict
+from pathlib import Path
 from typing import Any
 
 from toolforge import ledger as ledger_mod
-from toolforge.adapters.browser_plan import PLAN_KIND
+from toolforge.adapters import browser_plan, screen_plan
 from toolforge.config import Settings
 from toolforge.errors import SandboxUnavailable
 from toolforge.registry import CallRow, Registry, lifecycle
 from toolforge.registry.db import VersionRecord
 from toolforge.report import blast_radius
 from toolforge.server.fences import clean_json, clean_text, description_flags
-from toolforge.services import approvals, demand, operator_actions
+from toolforge.services import approvals, corroborate, demand, operator_actions
 from toolforge.textsafety import sanitize
 from toolforge.verify.pipeline import GATE_INFO, report_from_registry
 
@@ -239,10 +241,135 @@ def call_view(row: CallRow) -> dict[str, Any]:
         "version": row.label,
         "ok": row.ok,
         "duration_ms": row.duration_ms,
+        # Numbers only, from the row. None is "not measured" (a call from before the phases were recorded, a session step, a plan).
+        "total_ms": row.total_ms,
+        "phase_ms": dict(row.phase_ms) if row.phase_ms is not None else None,
         "error_class": clean_text(row.error_class, 60) if row.error_class else None,
         "session": public_session(row.session_id),
         "ts": row.ts,
     }
+
+
+def call_detail(row: CallRow) -> dict[str, Any]:
+    """One call with its phases laid out for a stacked bar and a table, drawn from the row and nothing else.
+
+    `phases` is in the order the phases happen, each `{name, ms}`; `unattributed_ms` is what `total_ms` holds beyond the listed phases (a
+    sandbox that could not split its close, the runner's own bookkeeping) and is 0 when the phases fill it. A call with no stored
+    timings has `phases: None`: the page says "not measured" and draws nothing, never an empty bar.
+    """
+    view = call_view(row)
+    phases = row.phase_ms
+    if phases is None or row.total_ms is None:
+        return {**view, "phases": None, "unattributed_ms": None}
+    listed = sum(phases.values())
+    return {
+        **view,
+        "phases": [{"name": name, "ms": ms} for name, ms in phases.items()],
+        "unattributed_ms": max(0, row.total_ms - listed),
+    }
+
+
+def second_opinion(settings: Settings, record: VersionRecord) -> dict[str, Any] | None:
+    """The last `toolforge corroborate` result for this version, cleaned for display, or None."""
+    saved = corroborate.load(settings, record.label)
+    if saved is None:
+        return None
+    return {
+        "provider": clean_text(str(saved.get("provider", "")), 40),
+        "status": saved["status"],
+        "summary": clean_text(str(saved.get("summary", "")), 300),
+        "hints": [clean_text(str(h), 300) for h in list(saved.get("hints") or [])[:5]],
+        "checked_at": clean_text(str(saved.get("checked_at", "")), 40),
+    }
+
+
+_TOOK_OVER = re.compile(r"^([a-z0-9_-]{1,40}) was tried first and did not check it")
+MAX_SECOND_OPINIONS = 200
+
+
+def second_opinions(settings: Settings, reg: Registry) -> dict[str, Any]:
+    """Every saved `toolforge corroborate` result, newest first, cleaned for display. It reads `corroboration/` and the registry, nothing else.
+
+    `took_over_from` is the provider that was asked first and did not check the tool, when the saved hints say so (the backup's result
+    starts with that note, see `corroborate.corroborate`); it is None otherwise. `in_registry` says whether the tool version still exists,
+    so the page links only to a page that opens.
+    """
+    folder = Path(settings.home) / corroborate.DIRECTORY
+    rows: list[dict[str, Any]] = []
+    try:
+        names = sorted(p for p in folder.glob("*.json") if p.is_file() and not p.is_symlink())
+    except OSError:
+        names = []
+    for path in names[:MAX_SECOND_OPINIONS]:
+        ref = path.stem
+        saved = corroborate.load(settings, ref)
+        if saved is None:
+            continue
+        name, _, version = ref.partition("@")
+        hints = [clean_text(str(h), 300) for h in list(saved.get("hints") or [])[:5]]
+        first = next((m.group(1) for h in hints if (m := _TOOK_OVER.match(h))), None)
+        rows.append(
+            {
+                "ref": ref,
+                "name": name,
+                "version": version,
+                "in_registry": reg.find_version(name, version) is not None,
+                "provider": clean_text(str(saved.get("provider", "")), 40),
+                "status": saved["status"],
+                "summary": clean_text(str(saved.get("summary", "")), 300),
+                "hints": hints,
+                "took_over_from": first,
+                "checked_at": clean_text(str(saved.get("checked_at", "")), 40),
+            }
+        )
+    # Newest first; a time that is not a date goes last.
+    rows.sort(key=lambda r: (r["checked_at"][:1].isdigit(), r["checked_at"]), reverse=True)
+    return {"second_opinions": rows, "count": len(rows)}
+
+
+def approval_brief(settings: Settings, registry: Registry, approval: Any) -> dict[str, Any] | None:
+    """A plain-language summary of one request for the person deciding it. It reads only, and grants nothing."""
+    record = registry.get_version(approval.version_id)
+    if record is None:
+        return None
+    wanted = _permissions(record)
+    perms = record.manifest.get("permissions")
+    can = [
+        "Connect to: " + ", ".join(wanted["network"])
+        if wanted.get("network")
+        else "No network access asked for",
+        "Use these secrets: " + ", ".join(wanted["secrets"])
+        if wanted.get("secrets")
+        else "No secrets asked for",
+    ]
+    if wanted.get("programs"):
+        can.append("Operate these programs: " + ", ".join(wanted["programs"]))
+    if isinstance(perms, dict) and perms.get("inputs") is True:
+        can.append("Read files that a call passes to it")
+    if wanted["browser"]:
+        can.append("Drive a web browser")
+
+    gates = report_from_registry(registry, record).gates
+    passed = [g.id for g in gates if g.status == "passed"]
+    tested = ["Passed: " + (", ".join(passed) or "no gates")]
+    tested += [f"{g.id} {g.name}: {g.status}" for g in gates if g.status != "passed"]
+    second = second_opinion(settings, record)
+    tested.append(
+        f"Second sandbox ({second['provider']}): {second['status']}"
+        if second
+        else "Second sandbox: not checked"
+    )
+
+    made = "Made by " + clean_text(record.created_by, 80)
+    made += (
+        f", based on version {record.parent_version}" if record.parent_version else ", with no parent version"
+    )
+    outcome = None
+    if approval.status == "pending":
+        active = registry.active_version(record.name)
+        replacing = f", replacing {active.label}" if active and active.id != record.id else ""
+        outcome = f"{record.label} becomes the active version{replacing}, with the access listed here."
+    return {"can": can, "tested": tested, "made": made, "if_approved": outcome}
 
 
 def version_detail(registry: Registry, record: VersionRecord) -> dict[str, Any]:
@@ -277,9 +404,9 @@ def version_detail(registry: Registry, record: VersionRecord) -> dict[str, Any]:
         "description": description,
         "when_to_use": when,
         "permissions": _permissions(record),
-        # What a browser plan will do, one line per step, read from the frozen package (None for any other kind of tool).
+        # What a browser or screen plan will do, one line per step, read from the frozen package (None for any other kind of tool).
         "plan": [clean_text(line, 400) for line in approvals.plan_lines(registry, record)]
-        if manifest.get("kind") == PLAN_KIND
+        if manifest.get("kind") in (browser_plan.PLAN_KIND, screen_plan.PLAN_KIND)
         else None,
         "needs_approval": record.asks_network_or_secrets,
         "gates": gates,
@@ -444,6 +571,7 @@ def wanted_list(
 __all__ = [
     "approval_view",
     "available_actions",
+    "call_detail",
     "call_view",
     "calls_page",
     "ledger_verify",

@@ -11,6 +11,7 @@ pip install -e .
 python scripts/build_site.py                      # a preview build into site/dist
 python -m http.server -d site/dist 8000           # then open http://localhost:8000 (not file://)
 python scripts/build_site.py --release            # what the workflow runs
+python scripts/build_site.py --dashboard-url dashboard   # for python -m toolforge.showcase: adds the dashboard button (docs/dashboard.md)
 ```
 
 The build prints where it got the repository address: `--repo-url`, then `repo_url` in `site/site.json`, then `GITHUB_REPOSITORY`, then the
@@ -28,16 +29,27 @@ already knows the answer, so a list is never copied by hand.
 | `{{gates_cards}}` | `GATE_INFO` in `toolforge/verify/pipeline.py` and the icons in `site/src/assets/gates/` |
 | `{{settings_table}}` | the `Settings` fields, described by the comments in `.env.example` |
 | `{{attacks_table}}`, `{{attacks_meta}}` | `ATTACKS` in `toolforge/attacks/catalog.py`, joined with `site/data/results.json` |
-| `{{bench_table}}`, `{{bench_meta}}`, `{{context_table}}` | `site/data/results.json` |
+| `{{bench_table}}`, `{{bench_meta}}`, `{{context_table}}`, `{{challenger_table}}`, `{{challenger_meta}}` | `site/data/results.json` |
+| `{{attacks_plot}}`, `{{bench_plot}}`, `{{challenger_plot}}` | `site/data/results.json`, drawn as [interval plots](#interval-plots); empty while the block is `null` |
+| `{{evidence_meta}}` | `site/data/evidence.json`: the model, date, commit and machine of the run the figures come from |
 | `{{tour_intro}}` | the badge, story and caveats in `site/data/tour.json` |
 | `{{tour_steps}}`, `{{tour_progress}}`, `{{tour_glossary}}`, `{{tour_first_title}}`, `{{tour_first_caption}}`, `{{tour_first_note}}`, `{{tour_first_doc}}` | `site/src/tour_captions.json`, `site/src/glossary.json` and the notes in `site/data/tour.json` |
 | `{{tour_quickstart}}` | the same `quickstart` list in `site/site.json` as `{{quickstart}}` |
 | `{{limitations}}` | the bullets of `docs/KNOWN_LIMITATIONS.md` |
 | `{{quickstart}}`, `{{capabilities_table}}`, `{{features_list}}` | `site/site.json` |
+| `{{dashboard_cta}}`, `{{dashboard_nav}}`, `{{partners_dashboard}}`, `{{tour_primary}}` | `--dashboard-url`: the hero button, the menu entry and the link under the Sandcovery card exist only when the build sits beside a dashboard, so a GitHub Pages build has none of them |
 | `{{partial:NAME}}`, `{{svg:NAME}}`, `{{icon:NAME}}` | `site/src/partials/NAME.html`, `site/src/assets/NAME.svg`, `site/src/assets/gates/NAME.svg` |
 | `{{repo_url}}`, `{{title}}`, `{{tagline}}`, `{{description}}`, `{{version}}`, `{{generated_on}}`, `{{site_url}}`, `{{social_meta}}` | the resolved address, `site/site.json`, the package version and `results.json` |
 
 An unknown placeholder or partial stops the build. The output is deterministic: two builds are byte-identical.
+
+## Order of the page
+
+Hero, **Partners** (three cards and the pipeline), Tour, Gates, **Oversight** (Human+Tech Week), then the reference sections: problem, idea,
+architecture, capabilities, features, security, evidence, tools, quick start, limits, FAQ. The menu is Partners, Tour, Dashboard (only beside a
+dashboard), How it works, Oversight, Evidence, Quick start. `tests/test_site_html.py` pins the order and `tests/test_site_partners.py` checks the
+partner cards: each names when it runs, what you get and a proof, and the Sandcovery proof must match `showcase-data/corroboration/`. The proof
+lines say only what `README.md` says was run; change them together.
 
 ## Editing the copy
 
@@ -52,22 +64,57 @@ Edit the files in `site/src/partials/`; they are plain HTML. The rules the tests
   refuses any other. `planned` is for what does not exist.
 * Each quick start command in `site/site.json` must appear in the document it names (`README.md` or `docs/clients.md`); a test checks it.
 
+## Look and typefaces
+
+The site's look is "the foundry catalogue": paper, ink and crimson, ruled tables like a parts catalogue, a stamped tag
+for a status, and dark "room" bands for code and the tour. The dashboard shares that palette but has its own layout and motion, "heat and temper" (see `dashboard/static/style.css`): crimson is the brand, indigo marks a gate being worked, forest passed, ochre skipped. The colours are the tokens at the top of `site/src/styles.css`; the dark band
+(`.room`) re-themes everything inside it, so a new section only needs that class.
+
+* Type is Archivo (headings and labels), Source Serif 4 (reading text) and IBM Plex Mono (commands and numbers). All three are SIL OFL 1.1.
+  The files and their licences are in `site/src/fonts/`; the build copies them to `fonts/` next to the page, so the page still loads
+  nothing from another origin and `default-src 'self'` is enough.
+* `styles.css` may declare a font only as `url("fonts/<name>.woff2")`, and every declared file must ship: `tests/test_site_offline.py`
+  checks it. Any other `url(`, a `data:` address or an `@import` fails the build.
+* Budgets: the whole site stays under 400 KB and `styles.css` under 40 KB. Drop a weight before you raise either number.
+
 ## Evidence: refreshing the numbers
 
-`site/data/results.json` is a committed snapshot written by `scripts/build_site_data.py`. It reads the newest of each of these, and
-anything missing becomes `null`, which the page draws as the hatched "Not measured yet", never as zero:
+The committed `site/data/results.json` and `site/data/evidence.json` are written by `scripts/publish_evidence.py` from a validated evidence
+run (`scripts/run_evidence.py`; see `docs/BENCHMARK.md`, "Evidence runs"). Each of `attacks`, `bench`, `context` and `challenger` is `null` or
+equals what the committed rows in `docs/results/<date>/` recompute to, and `tests/test_site_data.py` checks it, so a `results.json` written by
+hand or from local runs fails. The page shows the model, the date and the run counts beside the figures, and keeps the hatched "Not
+measured yet" wherever a block is `null`.
+
+`scripts/build_site_data.py` is for a local preview. It reads the newest of each of these, and anything missing becomes `null`:
 
 ```
 toolforge attacks run --json                              # runs/attacks/attacks-<time>.json   (needs Docker)
 python -m bench ...                                       # runs/bench/<time>/summary.json      (needs Docker and a model)
 python -m bench context --out runs/bench/context          # context figures: no Docker, no model
-python scripts/build_site_data.py                         # writes site/data/results.json
+python -m bench challenger --out runs/challenger/<time>   # G5 against planted defects (needs Docker and a model)
+python scripts/build_site_data.py --out /tmp/preview.json # a preview: never commit what this writes over site/data/results.json
 ```
 
-The committed snapshot holds no attack or benchmark result, because none is committed to the repository. It carries only the metadata of the
+Until a run is published the committed snapshot holds no attack, benchmark, context or challenger figure. It carries the metadata of the
 recorded demo (`demo/recordings/main/`), which the script validates with `demo.recording.validate` first. That recording was made with a real
 Docker sandbox through MiniLocker, so G6 ran in it; G5 was skipped because no challenger model was configured, and the [tour](#tour) says so
 next to its badge.
+
+## Interval plots
+
+The evidence section draws the measured rates as dot-and-interval plots: a dot at the rate and a bar for its Wilson 95 percent interval,
+one row each, on an axis from 0 to 100 percent. They are inline SVG written by `scripts/build_site.py` at build time, so they need no script,
+no image file and no request. A position is `x = 260 + value × 280` in the drawing's own units, the same as the
+[dashboard's](dashboard.md#the-pictures), and a test compares the two.
+
+* They are drawn from the same data as the tables, which stay on the page, and print no number a table does not also print. Measured numbers
+  carry the `fig` mark here too.
+* Every row prints `n`. A row without a rate or an interval is hatched and says `Not measured yet`; it is never a dot at zero.
+* While a block of `results.json` is `null` its plot is not written at all, so with no published run the section looks as it did before.
+* Each plot has a `<title>` and a `<desc>` that give every row's rate, interval and `n` in words. On a narrow screen the plot scrolls inside
+  its own box and the page does not.
+* The attack plot is one row, the containment rate over attempted attacks. `scripts/build_site_data.py` puts it in the `attacks` block as
+  `containment` (`successes`, `trials`, `rate`, `wilson_95`), computed with `bench/stats.py`.
 
 ## Tour
 

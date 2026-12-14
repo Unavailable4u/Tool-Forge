@@ -62,7 +62,7 @@ make demo-up             # = docker compose up -d --build; make demo-down stops 
 | Service | What it is | Reachable at |
 | --- | --- | --- |
 | `server` | `toolforge serve --transport http` | `http://127.0.0.1:8765/mcp`, bearer token `TOOLFORGE_SERVER_TOKEN` |
-| `dashboard` | `toolforge dashboard` | `http://127.0.0.1:8787/`, its API wants `TOOLFORGE_DASHBOARD_TOKEN` |
+| `dashboard` | `toolforge dashboard` | `http://127.0.0.1:8787/`, its API wants an operator token (`toolforge operators add`) or the deprecated `TOOLFORGE_DASHBOARD_TOKEN` |
 | `docker-proxy` | a socket proxy (`tecnativa/docker-socket-proxy`) | inside the compose network only |
 | `runtime-image`, `control-image` | one-shot builds of the sandbox image and of the control-plane image | exit when done |
 
@@ -138,6 +138,7 @@ supports remote servers takes the URL `http://127.0.0.1:8765/mcp` and the header
 | Tool | Input | Returns |
 | --- | --- | --- |
 | `forge_find` | `query: str`, `limit: int = 5` | ranked active tools with `confidence`, a one-line `why`, `uses`, `success_rate` (or null) and permissions |
+| `forge_discover` | `query: str`, `limit: int = 5` | third-party listings (`name`, `kind`, `description`, `url`, `score`) with a `status` that says whether the index answered |
 | `forge_describe` | `name: str`, `version: str | null` | the sanitised manifest, a typed call `signature`, examples, status, lineage and gate summaries |
 | `forge_run` | `name: str`, `args: object`, `files: object | null`, `session_id: str | null` | the call result: `ok`, the fenced `output` or `error`, `stdout`, `stderr`, `flags`; for a session tool also `session_id`, `step` |
 | `forge_submit` | `package: {manifest, files}` | the verification report: status, gates with summaries and hints, `next_action` |
@@ -166,6 +167,7 @@ Every tool declares MCP annotations, so a client can tell what a call may do bef
 | Tool | Read only | Idempotent | Open world | Destructive |
 | --- | --- | --- | --- | --- |
 | `forge_find` | yes | yes | no | no |
+| `forge_discover` | no | yes | yes | no |
 | `forge_describe` | yes | yes | no | no |
 | `forge_run` | no | no | yes | no |
 | `forge_submit` | no | yes | yes | no |

@@ -1,27 +1,67 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="paper">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>ToolForge dashboard</title>
+<meta name="theme-color" content="#ece5d6">
+<title>ToolForge · Dashboard</title>
 <link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M31 16 23.5 29h-15L1 16 8.5 3h15z' fill='%2316120e'/%3E%3Cpath d='M7 11h18v4c-4 0-6 2-6 4v2h3v3H10v-3h3v-2c0-2-2-4-6-4z' fill='%23f5f0e6'/%3E%3Cpath d='M9 8h14' stroke='%23c0102c' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
-<header class="top">
-  <h1>ToolForge</h1>
-  <nav id="nav" aria-label="Sections">
-    <a href="#/tools" data-route="tools">Registry</a>
-    <a href="#/approvals" data-route="approvals">Approvals</a>
-    <a href="#/sessions" data-route="sessions">Sessions</a>
-    <a href="#/wanted" data-route="wanted">Wanted</a>
-    <a href="#/attacks" data-route="attacks">Attack lab</a>
-    <a href="#/bench" data-route="bench">Benchmark</a>
-    <a href="#/live" data-route="live">Live</a>
-  </nav>
-  <span id="version" class="muted"></span>
-</header>
-<main id="main" tabindex="-1"><p class="muted">Loading…</p></main>
+<div id="root">
+  <header class="header">
+    <div class="header-inner">
+      <div class="header-left">
+        <h1 class="logo">
+          <svg width="38" height="38" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M31 16 23.5 29h-15L1 16 8.5 3h15z" fill="var(--ink)"/>
+            <path d="M7 11h18v4c-4 0-6 2-6 4v2h3v3H10v-3h3v-2c0-2-2-4-6-4z" fill="var(--raised)"/>
+            <path d="M9 8h14" stroke="var(--brand)" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+          <span>Tool<i>Forge</i><small>operator dashboard</small></span>
+        </h1>
+        <nav id="nav" class="nav" aria-label="Sections">
+          <a href="#/tools" data-route="tools" class="nav-link">Registry</a>
+          <a href="#/approvals" data-route="approvals" class="nav-link">Approvals</a>
+          <a href="#/partners" data-route="partners" class="nav-link">Partners</a>
+          <a href="#/sessions" data-route="sessions" class="nav-link">Sessions</a>
+          <a href="#/wanted" data-route="wanted" class="nav-link">Wanted</a>
+          <a href="#/attacks" data-route="attacks" class="nav-link">Attack Lab</a>
+          <a href="#/bench" data-route="bench" class="nav-link">Benchmark</a>
+          <a href="#/live" data-route="live" class="nav-link">Live</a>
+        </nav>
+      </div>
+      <div class="header-right">
+        <a id="home-link" class="site-link" href="/" hidden>Home</a>
+        <a id="tour-link" class="site-link" href="/#tour" hidden>Tour</a>
+        <button id="theme-toggle" class="theme-toggle" aria-label="Toggle theme">
+          <svg width="16" height="16" viewBox="0 0 16 16">
+            <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.2"/>
+            <path d="M8 1v3M8 12v3M1 8h3M12 8h3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <span id="version" class="version"></span>
+      </div>
+    </div>
+    <div class="hairline-accent"></div>
+    <p id="demo-banner" class="demo-banner" hidden><strong>Read-only demo with recorded data.</strong> Look at anything; nothing here can be changed.</p>
+  </header>
+
+  <main id="main" class="main" tabindex="-1">
+    <div class="main-loading">
+      <div class="loading-spinner"></div>
+      <p class="muted">Loading dashboard…</p>
+    </div>
+  </main>
+
+  <button id="tour-button" type="button" class="tour-start primary">Show me around</button>
+  <div id="modal" class="modal"></div>
+</div>
+
+<script src="/static/viz.js"></script>
+<script src="/static/tour.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>

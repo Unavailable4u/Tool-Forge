@@ -17,6 +17,7 @@ from toolforge.errors import ConfigError
 ENV_PREFIX = "TOOLFORGE_"
 # The image tool sandboxes run in by default: built locally from images/runtime/ by `toolforge images build`, never pulled.
 RUNTIME_IMAGE = "toolforge-runtime:py312"
+DESKTOP_IMAGE = "toolforge-desktop:py312"  # screen plans
 # How long a call that needs a different egress allowlist than the one running waits for the proxy to be free, in seconds.
 EGRESS_WAIT_DEFAULT_S = 20
 EGRESS_WAIT_MAX_S = 300
@@ -42,6 +43,8 @@ class Settings(BaseSettings):
     # long it waits before failing with "egress is busy". 0 fails at once. Calls with the identical set never wait.
     egress_wait_s: int = Field(EGRESS_WAIT_DEFAULT_S, ge=0, le=EGRESS_WAIT_MAX_S)
     runtime_image: str = RUNTIME_IMAGE
+    # The image screen plans run in, built with `toolforge images build --context images/desktop --tag toolforge-desktop:py312`.
+    desktop_image: str = DESKTOP_IMAGE
     build_allow: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: ["pypi.org", "files.pythonhosted.org"]
     )
@@ -99,6 +102,31 @@ class Settings(BaseSettings):
     chain_max_steps: int = Field(5, ge=1, le=8)
     chain_total_seconds: int = Field(60, ge=1, le=600)
 
+    # Partner discovery (docs/PARTNERS.md): `forge_discover` asks the Wellknown agent index which MCP servers, agents and skills already
+    # exist for a need. Off by default: when false the tool is not offered and nothing leaves this machine. `wellknown_base_url` is the full
+    # URL of the index's search endpoint, copied from its documentation (https, or loopback for a local stand-in).
+    wellknown_enabled: bool = False
+    wellknown_base_url: str = ""
+    wellknown_api_key: SecretStr | None = None
+    # The header that carries the key: `Authorization` sends `Bearer <key>`, any other name sends the key as it is (for example `x-api-key`).
+    wellknown_key_header: str = Field("Authorization", pattern=r"^[A-Za-z0-9-]{1,40}$")
+    wellknown_timeout_s: int = Field(8, ge=1, le=60)
+
+    # The second opinion (`toolforge corroborate`, docs/PARTNERS.md): a remote sandbox provider that re-runs a tool's own tests. Empty: none.
+    # A provider's own key and URL are settings of its backend (`toolforge.partners.factory.BACKENDS`).
+    remote_provider: str = ""
+    # Used only when the provider above could not run the check (never after it disagreed). Empty: none.
+    remote_backup_provider: str = ""
+    # Sandcovery (`remote_provider = "sandcovery"`). The slug is `<provider>/<vcpu>x<memory_gib>`; an empty image uses the provider's own.
+    sandcovery_api_key: SecretStr | None = None
+    sandcovery_base_url: str = ""  # empty: the public API (`partners.sandcovery.BASE_URL`)
+    sandcovery_slug: str = "sandcovery/2x4:cheapest"
+    sandcovery_image: str = "python:3.12-slim"
+    # BoxLite Cloud (`remote_provider = "boxlite"`)
+    boxlite_api_key: SecretStr | None = None
+    boxlite_base_url: str = ""  # empty: the public API (`partners.boxlite.BASE_URL`)
+    boxlite_image: str = "python:3.12-slim"
+
     # Network listeners; a token is required on any non-loopback host
     server_host: str = "127.0.0.1"
     server_port: int = Field(8765, ge=1, le=65535)
@@ -112,6 +140,11 @@ class Settings(BaseSettings):
     # Extra `Origin` and `Host` values the dashboard accepts beyond loopback and its own bound address (same rules as the server's).
     dashboard_allowed_origins: Annotated[list[str], NoDecode] = Field(default_factory=list)
     dashboard_allowed_hosts: Annotated[list[str], NoDecode] = Field(default_factory=list)
+
+    # The public demo (`python -m toolforge.showcase`, docs/dashboard.md): the host name visitors use, such as demo.example.org, and the
+    # ToolForge data folder it shows. Both are required to publish it.
+    showcase_public_host: str = ""
+    showcase_data: Path | None = None
 
     @field_validator(
         "build_allow",
@@ -127,7 +160,7 @@ class Settings(BaseSettings):
             return [part.strip().lower() for part in value.split(",") if part.strip()]
         return value
 
-    @field_validator("home", "minilocker_path", mode="after")
+    @field_validator("home", "minilocker_path", "showcase_data", mode="after")
     @classmethod
     def _expand(cls, value: Path | None) -> Path | None:
         return value.expanduser() if value is not None else None
