@@ -75,7 +75,27 @@ for a status, and dark "room" bands for code and the tour. The dashboard shares 
   nothing from another origin and `default-src 'self'` is enough.
 * `styles.css` may declare a font only as `url("fonts/<name>.woff2")`, and every declared file must ship: `tests/test_site_offline.py`
   checks it. Any other `url(`, a `data:` address or an `@import` fails the build.
-* Budgets: the whole site stays under 400 KB and `styles.css` under 40 KB. Drop a weight before you raise either number.
+* Budgets: the core site stays under 400 KB and `styles.css` under 40 KB, and the Stage has its own budget (next section). Drop a weight before you raise either number.
+
+## The Stage and its two budgets
+
+The Stage is the animated replay of a recorded run (the work is planned in `stage-guide/`). It is built only with a flag, so the default build is byte for byte what it was before:
+
+```
+python scripts/build_site.py --with-stage                          # copies site/data/stage.json
+python scripts/build_site.py --with-stage --stage-data FILE        # copies another data file
+```
+
+With the flag the build adds `stage-loader.js`, `stage/stage.css`, `stage/stage.js`, `data/stage.json` (and `data/stage_script.json` and the files in `site/src/stage/assets/` when they exist), and fills the `#stage` shell from `site/src/partials/stage.html`. The CSS and JS are the files of `site/src/stage/css/` and `site/src/stage/js/` joined in filename order. The data files are copied, never regenerated. The loader (at most 2.5 KB) adds the stage's CSS and JS only when `#stage` is within one screen of the viewport or the visitor presses the button, so a visitor who never scrolls there downloads none of it.
+
+There are two budgets, each held by a test:
+
+| What | Limit | Where |
+| --- | --- | --- |
+| Core site: everything except `stage/`, `data/stage*.json` and `social.png` | 400 KB | `core_size` in `tests/site_helpers.py`, used by three tests |
+| Stage: `stage/` and `data/stage*.json` | 350 KB | `tests/test_stage_static.py` |
+
+400 KB is the project's own guard, added with the first website (commit a00607a), not a limit of GitHub Pages or Render. The core page uses most of it, which is why the Stage lives in a separate folder with its own budget instead of in more core code. Do not raise the core number to make room for the Stage.
 
 ## Evidence: refreshing the numbers
 

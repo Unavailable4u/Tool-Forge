@@ -3,6 +3,7 @@
     python scripts/build_site.py                 # a local preview build
     python scripts/build_site.py --release       # what the Pages workflow runs: refuses a placeholder repository address
     python scripts/build_site.py --repo-url https://github.com/OWNER/NAME --dist /tmp/site
+    python scripts/build_site.py --with-stage    # also build the lazily loaded Stage section (docs/SITE.md); off by default
 
 No Node and no bundler. The page skeleton (`site/src/index.html`) holds `{{placeholders}}`; each is filled from the one place that already
 knows the answer, so the site never hand-copies a list that the code owns:
@@ -1003,6 +1004,42 @@ class BuildInfo:
     warnings: list[str]
 
 
+# --- The Stage (built only with --with-stage) ---------------------------------------------------------------------------------
+
+# The one built file that may hold `{{`: the data file carries tool code, and the builder (not this script) guards what it holds.
+STAGE_DATA_FILE = "data/stage.json"
+
+
+def write_stage(src: Path, dist: Path, stage_data: Path, warnings: list[str]) -> None:
+    """The Stage's files, written beside the core page: `stage-loader.js`, `stage/stage.{css,js}`, the assets, the data.
+
+    The CSS and JS are the numbered files of `site/src/stage/{css,js}` joined in filename order, so one patch adding a file never
+    edits another's. Both outputs exist even when the folders are empty, so the loader never meets a 404. The data is copied, never
+    regenerated: the Docker build of the site has no `demo/` to regenerate it from.
+    Proven by `tests/test_stage_static.py`.
+    """
+    loader = src / "stage-loader.js"
+    if not loader.is_file():
+        raise SiteError(f"--with-stage needs {loader}")
+    out = dist / "stage"
+    out.mkdir()
+    for kind in ("css", "js"):
+        parts = [p.read_text(encoding="utf-8") for p in sorted((src / "stage" / kind).glob(f"*.{kind}"))]
+        (out / f"stage.{kind}").write_text("\n".join(parts), encoding="utf-8", newline="\n")
+    assets = src / "stage" / "assets"
+    if assets.is_dir():
+        for asset in sorted(assets.iterdir()):
+            if asset.is_file() and asset.name != ".gitkeep":
+                shutil.copyfile(asset, out / asset.name)
+    shutil.copyfile(loader, dist / "stage-loader.js")
+    shutil.copyfile(stage_data, dist / STAGE_DATA_FILE)
+    script_data = src / "stage_script.json"
+    if script_data.is_file():
+        shutil.copyfile(script_data, dist / "data" / "stage_script.json")
+    else:
+        warnings.append("no site/src/stage_script.json yet: the Stage is built without its narration script")
+
+
 def build(
     dist: Path | None = None,
     *,
@@ -1015,6 +1052,8 @@ def build(
     environ: Mapping[str, str] | None = None,
     git_remote: Callable[[], str | None] = _git_origin,
     social: bool = True,
+    with_stage: bool = False,
+    stage_data: Path | None = None,
 ) -> BuildInfo:
     environ = os.environ if environ is None else environ
     dist = dist or site / "dist"
@@ -1033,6 +1072,11 @@ def build(
     problems = check_claims(config)
     if problems:
         raise SiteError("status chips are not valid:\n  " + "\n  ".join(problems))
+    stage_json = stage_data or site / STAGE_DATA_FILE
+    if with_stage and not stage_json.is_file():
+        raise SiteError(
+            f"--with-stage needs the Stage data file {stage_json}; pass --stage-data FILE or add the file"
+        )
 
     results = read_results(results_path or site / "data" / "results.json")
     evidence = read_evidence(evidence_path or site / "data" / "evidence.json")
@@ -1081,6 +1125,16 @@ def build(
     ctx = Context(ROOT, site, values, config, results, url, evidence)
 
     src = site / "src"
+    # Both keys always exist (an unknown placeholder stops `expand`). Off, they are empty and sit inline in index.html, so the
+    # default page is byte for byte what it was before the Stage.
+    values["stage_section"] = ""
+    values["stage_script"] = ""
+    if with_stage:
+        shell = src / "partials" / "stage.html"
+        if not shell.is_file():
+            raise SiteError(f"--with-stage needs {shell}")
+        values["stage_section"] = expand(shell.read_text(encoding="utf-8"), ctx)
+        values["stage_script"] = '<script src="stage-loader.js" defer></script>'
     (dist / "index.html").write_text(
         expand((src / "index.html").read_text(encoding="utf-8"), ctx), encoding="utf-8", newline="\n"
     )
@@ -1108,10 +1162,14 @@ def build(
             encoding="utf-8",
             newline="\n",
         )
+    if with_stage:
+        write_stage(src, dist, stage_json, warnings)
     leftover = [
         p
         for p in sorted(dist.rglob("*"))
-        if p.suffix in {".html", ".css", ".js", ".json", ".svg"} and "{{" in p.read_text(encoding="utf-8")
+        if p.suffix in {".html", ".css", ".js", ".json", ".svg"}
+        and p.relative_to(dist).as_posix() != STAGE_DATA_FILE
+        and "{{" in p.read_text(encoding="utf-8")
     ]
     if leftover:
         raise SiteError(f"a placeholder was left unfilled in {leftover[0].relative_to(dist)}")
@@ -1130,10 +1188,26 @@ def main(argv: list[str] | None = None) -> int:
         default="",
         help="add an 'Open the live dashboard' button that links here (`dashboard` when python -m toolforge.showcase serves the site)",
     )
+    parser.add_argument(
+        "--with-stage",
+        action="store_true",
+        help="also build the Stage section and its lazily loaded files (docs/SITE.md); off by default",
+    )
+    parser.add_argument(
+        "--stage-data",
+        type=Path,
+        default=None,
+        help="the Stage data file to copy (default: site/data/stage.json); used only with --with-stage",
+    )
     args = parser.parse_args(argv)
     try:
         info = build(
-            args.dist, repo_url=args.repo_url, dashboard_url=args.dashboard_url, release=args.release
+            args.dist,
+            repo_url=args.repo_url,
+            dashboard_url=args.dashboard_url,
+            release=args.release,
+            with_stage=args.with_stage,
+            stage_data=args.stage_data,
         )
     except SiteError as exc:
         print(f"build_site: {exc}", file=sys.stderr)

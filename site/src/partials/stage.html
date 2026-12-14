@@ -1,0 +1,33 @@
+<section id="stage" class="section room" aria-labelledby="stage-title" data-css="stage/stage.css" data-js="stage/stage.js" data-stage="data/stage.json" data-script="data/stage_script.json" data-scene="stage/scene.svg" data-glossary="data/glossary.json">
+  <div class="wrap">
+    <div class="prose">
+      <h2 id="stage-title">Watch an agent work</h2>
+      <p class="summary">Watch an agent look for a tool, build one, and wait for a person's approval before the tool runs. It is a replay of a recorded run.</p>
+    </div>
+    <p id="stg-label"></p>
+    <p id="stg-badge"></p>
+    <p class="cta"><button type="button" class="btn btn-primary" id="stg-start">Watch the replay</button></p>
+    <div id="stg-fallback" role="status" hidden>
+      <p>The animated stage did not load, so it is not shown. The written guided tour tells the same story: <a href="#tour">go to the guided tour</a>.</p>
+    </div>
+    <noscript>
+      <p>The animated stage needs JavaScript. <a href="#tour">The written guided tour</a> tells the same story without it.</p>
+    </noscript>
+    <div id="stg-frame" hidden>
+      <p id="stg-status"></p>
+      <div id="stg-pane-chat"></div>
+      <div id="stg-scene"></div>
+      <div id="stg-gates"></div>
+      <div id="stg-pane-notes"></div>
+      <div id="stg-pane-ledger"></div>
+      <div id="stg-pane-blast"></div>
+      <div id="stg-pane-code"></div>
+      <div id="stg-pane-operator"></div>
+      <div id="stg-pane-tamper"></div>
+      <div id="stg-pane-session"></div>
+      <div id="stg-pane-reuse"></div>
+      <div id="stg-controls"></div>
+      <div id="stg-live" aria-live="polite"></div>
+    </div>
+  </div>
+</section>

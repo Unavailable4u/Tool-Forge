@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from site_helpers import ROOT, build_data, build_dist, numbers_in, sample_runs, script
+from site_helpers import ROOT, build_data, build_dist, core_size, numbers_in, sample_runs, script
 from viz_helpers import viz
 
 site = script("build_site")
@@ -120,7 +120,7 @@ def test_plots_need_no_script_and_load_nothing(measured: Any) -> None:
         svg = _svg(html, key)
         assert "<script" not in svg and "href" not in svg and "style=" not in svg
         assert all(ref.startswith("#") for ref in re.findall(r"url\(([^)]*)\)", svg))
-    assert sum(p.stat().st_size for p in dist.rglob("*") if p.is_file()) < 400 * 1024
+    assert core_size(dist) < 400 * 1024
 
 
 def test_with_all_null_data_there_is_no_plot(tmp_path: Path) -> None:

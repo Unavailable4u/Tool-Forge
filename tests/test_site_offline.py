@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 import pytest
-from site_helpers import REPO, SITE, build_dist
+from site_helpers import REPO, SITE, build_dist, core_size
 
 URL = re.compile(r"https?://[^\s\"'<>)\\]+")
 
@@ -129,5 +129,5 @@ def test_links_are_relative_so_a_project_sub_path_works(dist: Path) -> None:
 
 
 def test_the_whole_site_fits_the_size_budget(dist: Path) -> None:
-    total = sum(p.stat().st_size for p in dist.rglob("*") if p.is_file() and p.name != "social.png")
+    total = core_size(dist)
     assert total < 400 * 1024, f"{total // 1024} KB"

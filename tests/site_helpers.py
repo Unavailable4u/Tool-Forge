@@ -84,23 +84,57 @@ def build_data(runs: Path, out: Path, *, generated_at: str = "2030-11-21") -> di
 
 
 def build_dist(
-    tmp_path: Path, *, results: dict[str, Any] | None = None, name: str = "dist", release: bool = False
+    tmp_path: Path,
+    *,
+    results: dict[str, Any] | None = None,
+    name: str = "dist",
+    release: bool = False,
+    with_stage: bool = False,
+    stage_data: Path | None = None,
+    site: Path | None = None,
 ) -> Path:
-    """Build the real site into `tmp_path/name`. Without `results` the committed snapshot is used."""
+    """Build the real site into `tmp_path/name`. Without `results` the committed snapshot is used.
+
+    `with_stage` adds the Stage (`stage_data` defaults to `site/data/stage.json`); `site` builds from a copy of `site/`.
+    """
     results_path = None
     if results is not None:
         results_path = tmp_path / f"{name}-results.json"
         results_path.write_text(json.dumps(results), encoding="utf-8")
-    script("build_site").build(
+    builder = script("build_site")
+    builder.build(
         tmp_path / name,
+        site=site if site is not None else builder.SITE,
         repo_url=REPO,
         release=release,
         results_path=results_path,
         environ={},
         git_remote=lambda: None,
         social=False,
+        with_stage=with_stage,
+        stage_data=stage_data,
     )
     return tmp_path / name
+
+
+def _in_stage(relative: str) -> bool:
+    return relative.startswith("stage/") or (relative.startswith("data/stage") and relative.endswith(".json"))
+
+
+def core_size(dist: Path) -> int:
+    """Bytes of the core site: everything except `stage/`, `data/stage*.json` and the social image (400 KB budget)."""
+    return sum(
+        p.stat().st_size
+        for p in dist.rglob("*")
+        if p.is_file() and p.name != "social.png" and not _in_stage(p.relative_to(dist).as_posix())
+    )
+
+
+def stage_size(dist: Path) -> int:
+    """Bytes of the Stage's own files: `stage/` plus `data/stage*.json` (350 KB budget)."""
+    return sum(
+        p.stat().st_size for p in dist.rglob("*") if p.is_file() and _in_stage(p.relative_to(dist).as_posix())
+    )
 
 
 class Page(HTMLParser):

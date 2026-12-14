@@ -8,7 +8,7 @@ import shutil
 from pathlib import Path
 
 import pytest
-from site_helpers import REPO, ROOT, SITE, build_dist, parse, script
+from site_helpers import REPO, ROOT, SITE, build_dist, core_size, parse, script
 
 from toolforge.attacks.catalog import ATTACKS
 from toolforge.config import ENV_PREFIX, Settings
@@ -157,7 +157,7 @@ def test_two_builds_are_byte_identical(tmp_path: Path) -> None:
 
 def test_the_site_is_small(tmp_path: Path) -> None:
     dist = build_dist(tmp_path)
-    total = sum(p.stat().st_size for p in dist.rglob("*") if p.is_file())
+    total = core_size(dist)
     assert total < 400 * 1024, f"the site weighs {total // 1024} KB"
     assert (dist / "styles.css").stat().st_size < 40 * 1024
     assert (dist / "app.js").stat().st_size < 12 * 1024
