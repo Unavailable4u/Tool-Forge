@@ -1,0 +1,77 @@
+# S64: Session filmstrip and rewind
+
+| | |
+| --- | --- |
+| Track | Track E (engine and parts) |
+| Wave | 4 |
+| Size | M (about 400 changed lines or fewer) |
+| Needs | S23 S30b |
+| Blocks | S80 |
+| Parallel with | S30c S31 S40b S50b S60 S61a |
+| Required | yes |
+
+Read first: `README.md`, `LEDGER.md` (your row, read only), `00-PLAN.md`, `01-CONTRACTS.md`, `02-STYLE-AND-MOTION.md`. If this file and the contracts disagree, say so in `done/S64.md`; do not pick one silently.
+
+## Goal
+
+Show a session as a filmstrip: one frame per step, each with the size of its saved state, and when the agent rewinds, a jump back with a ghost of the step that was thrown away. It makes sessions (state kept between calls, with snapshots) visible.
+
+## Files
+
+* Create:
+  * `site/src/stage/js/64-session.js`
+  * `site/src/stage/css/64-session.css`
+  * `tests/test_stage_session.py`
+* Edit:
+  * none
+* Read only:
+  * `01-CONTRACTS.md` sections 3, 4 and 4b (state shape, the shared API, mounting)
+  * `02-STYLE-AND-MOTION.md` (motion table and rules)
+  * `site/src/stage_illustrative.json` (S01: the fixture every test of this patch uses)
+  * `tests/stage_helpers.py` (S01: `run_stage_js`, the Node runner with the DOM stand-in)
+  * `site/src/stage_script.json` (S12: the texts and `ui` strings; use `ctx.script`, never type a user-facing sentence in the code)
+  * `docs/sessions.md` (what a session snapshot is and what rewind does)
+  * `01-CONTRACTS.md` section 2 (beat kind `session`)
+
+## Steps
+
+1. Create `64-session.js`, namespace `session`, `mount(container, ctx)` (container `stg-pane-session`). It shows an idle hint in acts without a session; `state.session` is null there.
+2. Build the frames from the `session` beats up to `state.beat_index` (read `ctx.timeline.beats`): `opened` (a start frame), `step` (a frame with its step number, `state_bytes`, `snapshot_bytes`, real duration), `rewound` (`from_step`, `to_step`), `closed` (an end frame with `steps`). In the software act: steps 1 and 2, a rewind from 2 to 1, a new step 2, then close.
+3. Draw frames left to right as `<li>` cards in an `<ol>` (text sizes `n bytes`). A step that was discarded by a rewind becomes a ghost: faded, dashed outline, label "discarded". A curved arrow (CSS border or a small inline SVG made with the namespace of `ctx.sceneSvg`) goes from the rewound-from frame back to the target frame; the next step is a new frame after the ghost.
+4. Say what rewind does in one sentence from the script (`ctx.script`), and what the numbers are (`state_bytes`: the saved state; `snapshot_bytes`: the size of the sandbox snapshot).
+5. The strip scrolls horizontally on a phone without scrolling the page. Each frame is keyboard focusable (`tabindex="0"`) with a plain `aria-label` ("Step 2, state 31 bytes, snapshot 16149 bytes, discarded by the rewind").
+6. Animations (frame slide-in, ghost fade, arrow draw) are transform and opacity; none under reduced motion.
+
+## Acceptance tests
+
+* `tests/test_stage_session.py::test_the_software_act_shows_the_right_frames_in_order` (open, step 1, step 2, rewind 2 to 1, step 2, close).
+* `::test_a_rewind_ghosts_the_discarded_step_and_adds_a_new_one`.
+* `::test_frames_show_the_recorded_byte_counts_as_text`.
+* `::test_acts_without_a_session_show_the_hint_only`.
+* `::test_a_backwards_seek_removes_later_frames_and_unghosts_a_step`.
+* `::test_frames_are_focusable_and_labelled`.
+* `::test_text_is_text_only`.
+
+## Run
+
+```
+pytest tests/test_stage_session.py
+PYTHONPATH=src python scripts/build_site.py --dist /tmp/dist --repo-url https://github.com/Unavailable4u/Tool-Forge --with-stage
+pytest tests/test_site_*.py tests/test_tour_*.py tests/test_repo_hygiene.py tests/test_hygiene_audit.py tests/test_stage_*.py
+make lint
+```
+
+## Pitfalls
+
+* The step facts are in `session.step` events (`state_bytes`, `snapshot_bytes`, `step`); the tour's allow-lists lack them, and S10 added them (correction 3). If a frame has no numbers, the data is wrong, not the part.
+* Scrubbing back past the rewind must bring the discarded step back to normal (it was not yet discarded then). Derive ghosts from the beats up to the current one only.
+* Do not show the state itself: the recording keeps only sizes and a hash prefix.
+
+## Done
+
+- [ ] The tests above pass, and so does the whole group in Run (the baseline before any stage work is 244 passed, 1 skipped).
+- [ ] `make lint` is clean.
+- [ ] No hex colour (outside the indigo lines of `00-tokens.css`), no web address, no `innerHTML`, no secret-shaped text was added to a stage file (R1, R3, R5, R11, R12).
+- [ ] Files use LF line endings (`tests/test_repo_hygiene.py` checks every tracked file).
+- [ ] `stage-guide/done/S64.md` is written (status, date, one line on what changed, tests run and their result, anything left over). `LEDGER.md` is not edited.
+- [ ] One commit on branch `stage/S64`: `stage: S64 Session filmstrip and rewind`. No `Co-Authored-By` line, no model name, no "generated by" line.

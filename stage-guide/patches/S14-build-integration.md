@@ -1,0 +1,75 @@
+# S14: Build integration, drift test, illustrative fallback
+
+| | |
+| --- | --- |
+| Track | Track D (data) |
+| Wave | 3 |
+| Size | M (about 400 changed lines or fewer) |
+| Needs | S11 S12 S13 |
+| Blocks | S80 S15 |
+| Parallel with | S30b S40a S50a S63 S70 S71 |
+| Required | yes |
+
+Read first: `README.md`, `LEDGER.md` (your row, read only), `00-PLAN.md`, `01-CONTRACTS.md`. If this file and the contracts disagree, say so in `done/S14.md`; do not pick one silently.
+
+## Goal
+
+Connect the builder to the site build: write the committed `site/data/stage.json` from the committed recording, add a drift test that fails when the file and the builder disagree, add the illustrative fallback, copy the data in `build_site.py`, and make the Pages workflow rebuild when the builder or the recording changes.
+
+## Files
+
+* Create:
+  * `site/data/stage.json` (generated)
+  * `tests/test_stage_data_drift.py`
+* Edit:
+  * `scripts/build_site.py` (data placeholders only: it copies the committed file)
+  * `.github/workflows/pages.yml` (path filters)
+* Read only:
+  * `scripts/build_stage_data.py` (CLI from S10)
+  * `01-CONTRACTS.md` section 11 (Build integration)
+  * `docs/SITE.md` section Re-record and rebuild
+  * `deploy/showcase.Dockerfile` (it does not copy `demo/`)
+
+## Steps
+
+1. Run `python scripts/build_stage_data.py` and commit the result as `site/data/stage.json`. Check its size (the budget for this file is 150 KB; the whole `stage/` plus `data/stage*.json` budget is 350 KB).
+2. Make the `--illustrative` fallback real: when `demo/recordings/main` is absent and no directory was named, the builder writes the illustrative sample and says so on stderr; a named directory that does not exist is an error (S10 left the flag in; test the combination).
+3. In `build_site.py` the data copy from S00 already takes `--stage-data`. Add no regeneration and no import from `demo/`: only copy the committed `site/data/stage.json` (correction 15). A missing file with the flag on is a clear `SiteError` that says how to regenerate it.
+4. Add `tests/test_stage_data_drift.py`: it runs the builder into a temp file from the committed recording and compares it with `site/data/stage.json` (byte for byte). The failure message says `run python scripts/build_stage_data.py`. It skips with a clear reason when `demo/recordings/main` is not present.
+5. Add checks on the committed data: no `{{`, no web address, no secret shape (reuse `secretscan.scan` over every string), size at most 150 KB.
+6. Add `scripts/build_stage_data.py`, `scripts/stage_transcripts.py`, `scripts/stage_blast.py`, `demo/**`, `site/stage.schema.json` and `site/src/stage_script.json` to the `paths` list of `.github/workflows/pages.yml` (`site/**` already covers the last two; add the others).
+
+## Acceptance tests
+
+* `tests/test_stage_data_drift.py::test_the_committed_stage_json_equals_the_builder_output`.
+* `::test_the_committed_stage_json_validates_and_is_small` schema valid; at most 150 KB.
+* `::test_the_committed_stage_json_has_no_double_braces_no_address_and_no_secret_shape`.
+* `::test_the_build_copies_the_file_and_never_regenerates_it` build with `with_stage=True` from a copy of the repo without `demo/`: succeeds and the dist file equals the committed one.
+* `::test_illustrative_fallback_and_missing_directory` the fallback works with no directory named; an explicit missing directory exits 1.
+* `::test_the_workflow_paths_include_the_builder_and_the_recording`.
+
+## Run
+
+```
+python scripts/build_stage_data.py
+git diff --stat site/data/stage.json
+pytest tests/test_stage_data_drift.py
+PYTHONPATH=src python scripts/build_site.py --dist /tmp/dist --repo-url https://github.com/Unavailable4u/Tool-Forge --with-stage
+pytest tests/test_site_*.py tests/test_tour_*.py tests/test_repo_hygiene.py tests/test_hygiene_audit.py tests/test_stage_*.py
+make lint
+```
+
+## Pitfalls
+
+* The Docker build of the showcase does not copy `demo/` (correction 15). If `build_site.py` tried to regenerate, the container build would fail.
+* The drift test must not depend on Docker or the network; it reads only committed files.
+* A dist file that holds `{{` is refused by `build_site.py` except `data/stage.json`, which S00 exempted by name; the data test above is what keeps that exemption safe.
+* If the recording is re-made (S15), the data must be regenerated in the same commit, or the drift test fails by design.
+
+## Done
+
+- [ ] The tests above pass, and so does the whole group in Run (the baseline before any stage work is 244 passed, 1 skipped).
+- [ ] `make lint` is clean.
+- [ ] Files use LF line endings (`tests/test_repo_hygiene.py` checks every tracked file).
+- [ ] `stage-guide/done/S14.md` is written (status, date, one line on what changed, tests run and their result, anything left over). `LEDGER.md` is not edited.
+- [ ] One commit on branch `stage/S14`: `stage: S14 Build integration, drift test, illustrative fallback`. No `Co-Authored-By` line, no model name, no "generated by" line.
