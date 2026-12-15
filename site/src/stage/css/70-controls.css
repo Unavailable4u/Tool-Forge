@@ -1,0 +1,145 @@
+/* The Stage's controls (S70): transport, scrubber with a tick for every beat, speeds, tabs, the phone tabs and the key hint.
+   Tokens only. Buttons are at least 44 by 44 px, focus is always visible, and a pressed or selected control carries a heavier
+   outline and a bold word, never colour alone (R7). The ticks are drawn with borders. Proven by tests/test_stage_controls.py. */
+
+#stg-controls .stg-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+
+#stg-controls .stg-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+}
+
+#stg-controls .stg-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--stg-line);
+  border-radius: var(--stg-radius);
+  background: transparent;
+  color: var(--stg-ink);
+  font: 600 0.85rem/1.2 var(--sans);
+  cursor: pointer;
+}
+
+#stg-controls .stg-btn:focus-visible,
+#stg-controls .stg-slider:focus-visible {
+  outline: 3px solid var(--stg-indigo);
+  outline-offset: 2px;
+}
+
+#stg-controls .stg-btn[aria-pressed="true"],
+#stg-controls .stg-btn[aria-selected="true"] {
+  border-width: 3px;
+  font-weight: 800;
+}
+
+#stg-controls .stg-btn[aria-disabled="true"] {
+  border-style: dashed;
+  color: var(--stg-dim);
+  cursor: default;
+}
+
+#stg-controls .stg-play[aria-pressed="true"]::before {
+  content: "\275A\275A\00a0"; /* two bars: playing, so the button now pauses */
+}
+
+#stg-controls .stg-reduced-hint,
+#stg-controls .stg-keys {
+  margin: 0;
+  color: var(--stg-dim);
+  font: 400 0.82rem/1.5 var(--serif);
+}
+
+#stg-controls .stg-time {
+  min-width: 6.5em;
+  color: var(--stg-dim);
+  font: 600 0.85rem/1.4 var(--mono);
+  white-space: nowrap;
+}
+
+#stg-controls .stg-speeds,
+#stg-controls .stg-tabs,
+#stg-controls .stg-phone-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+/* ---- the scrubber and its ticks ---- */
+
+#stg-controls .stg-scrub {
+  position: relative;
+  flex: 1 1 12rem;
+  min-width: 0;
+  min-height: 44px;
+}
+
+#stg-controls .stg-slider {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  background: transparent;
+  accent-color: var(--stg-indigo);
+}
+
+#stg-controls .stg-ticks {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+#stg-controls .stg-tick {
+  position: absolute;
+  bottom: 0;
+  inset-inline-start: calc(var(--stg-at) * 100%);
+  width: 0;
+  height: 0.4rem;
+  border-inline-start: 2px solid var(--stg-dim);
+}
+
+/* an operator beat: a taller diamond made of borders */
+#stg-controls .stg-tick-op {
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-inline-start: -0.3rem;
+  border: 2px solid var(--stg-ink);
+  background: var(--stg-surface);
+  transform: rotate(45deg);
+}
+
+/* a rejected submission: a short bar */
+#stg-controls .stg-tick-stop {
+  height: 0.7rem;
+  border-inline-start: 4px solid var(--stg-fail);
+}
+
+/* ---- the phone tabs: only under 760 px ---- */
+
+#stg-controls .stg-phone-tabs {
+  display: none;
+}
+
+@media (max-width: 759px) {
+  #stg-controls .stg-phone-tabs {
+    display: flex;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #stg-controls * {
+    transition: none !important;
+  }
+}
