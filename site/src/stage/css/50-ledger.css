@@ -1,0 +1,92 @@
+/* The Stage's ledger pane (S50a). Tokens only; every state also has a mark and a word. Proven by tests/test_stage_ledger.py. */
+
+#stg-pane-ledger .stg-ledger {
+  padding: var(--stg-gap);
+}
+
+#stg-pane-ledger .stg-ledger-count {
+  margin: 0 0 0.25rem;
+  font: 600 0.85rem/1.4 var(--mono);
+}
+
+#stg-pane-ledger .stg-ledger-note {
+  margin: 0 0 var(--stg-gap);
+  color: var(--stg-dim);
+  font: 400 0.85rem/1.5 var(--serif);
+}
+
+#stg-pane-ledger .stg-ledger-tamper {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--stg-line);
+  border-radius: var(--stg-radius);
+  background: transparent;
+  color: var(--stg-ink);
+  font: 600 0.8rem/1.4 var(--sans);
+  cursor: pointer;
+}
+
+#stg-pane-ledger .stg-ledger-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#stg-pane-ledger .stg-ledger-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.6rem;
+  align-items: baseline;
+  padding: 0.35rem 0.4rem;
+  border-bottom: 1px solid var(--stg-line);
+  font: 400 0.82rem/1.4 var(--mono);
+}
+
+#stg-pane-ledger .stg-ledger-time {
+  min-width: 5.5em;
+  color: var(--stg-dim);
+}
+
+#stg-pane-ledger .stg-ledger-label {
+  flex: 1 1 10em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--sans);
+}
+
+#stg-pane-ledger .stg-ledger-gate,
+#stg-pane-ledger .stg-ledger-tool {
+  color: var(--stg-dim);
+  overflow-wrap: anywhere;
+}
+
+#stg-pane-ledger .stg-ledger-word {
+  font-weight: 700;
+}
+
+#stg-pane-ledger .stg-ledger-mark {
+  font-weight: 700;
+}
+
+#stg-pane-ledger .stg-ledger-passed {
+  color: var(--stg-pass);
+}
+
+#stg-pane-ledger .stg-ledger-failed,
+#stg-pane-ledger .stg-ledger-decoy {
+  color: var(--stg-fail);
+}
+
+#stg-pane-ledger .stg-ledger-skipped {
+  color: var(--stg-warn);
+}
+
+#stg-pane-ledger .stg-ledger-row.is-alarm {
+  outline: 2px solid var(--stg-fail);
+  outline-offset: -2px;
+}
+
+#stg-pane-ledger .stg-ledger-more {
+  margin: var(--stg-gap) 0 0;
+  color: var(--stg-dim);
+  font: 400 0.8rem/1.4 var(--sans);
+}
