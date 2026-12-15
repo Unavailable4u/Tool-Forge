@@ -197,6 +197,23 @@ def test_skipped_gates_stay_skipped_and_a_new_submit_resets_the_gates() -> None:
     assert got["g1_duration"] is None  # not measured stays null, never 0 (H3)
 
 
+def test_a_gate_carries_the_time_the_stage_shows_it() -> None:
+    got = run_model(
+        """
+        const tl = model.build(stage, 'attack');
+        const g4 = beat(tl, 'attack-006');
+        const at = (t) => model.stateAt(tl, t, []).gates;
+        return {
+          before: at(g4.start_ms - 10).G4.shown_ms, during: at(g4.start_ms + 10).G4.shown_ms, after: at(g4.end_ms).G4.shown_ms,
+          show: g4.show_ms, others: at(g4.end_ms).G6.shown_ms, g7: at(tl.duration_ms).G7.shown_ms,
+          reset: at(beat(tl, 'attack-003').start_ms).G4.shown_ms,
+        };
+        """
+    )
+    assert got["before"] is None and got["others"] is None and got["g7"] is None and got["reset"] is None
+    assert got["during"] == got["after"] == got["show"]
+
+
 def test_decoy_reads_count_up_and_end_at_the_beat_total() -> None:
     got = run_model(
         """

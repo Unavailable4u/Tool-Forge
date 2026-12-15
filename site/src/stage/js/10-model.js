@@ -160,7 +160,7 @@
   function freshGates() {
     var gates = {};
     GATE_IDS.forEach(function (id) {
-      gates[id] = { state: "pending", duration_ms: null, progress: 0, text: null, note: null };
+      gates[id] = { state: "pending", duration_ms: null, shown_ms: null, progress: 0, text: null, note: null };
     });
     return gates;
   }
@@ -281,6 +281,7 @@
           entry.state = active ? "working" : settled;
           entry.progress = p;
           entry.duration_ms = numberOrNull(b.duration_ms);
+          entry.shown_ms = numberOrNull(b.show_ms); // the time the stage gives this gate, to set beside its real time (H5)
           entry.text = entry.state === "skipped" ? textOrNull(b.text) : null;
           if (!active && settled === "failed") {
             failedGate = b.gate;
