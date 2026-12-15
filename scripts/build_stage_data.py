@@ -824,9 +824,10 @@ def build(
     drops = Counter() if drops is None else drops
     meta, raw_events, transcript = read_recording(recording)
     data = from_parts(meta, raw_events, transcript, drops)
-    _script("stage_transcripts").add_turns(
+    code = _script("stage_transcripts").add_turns(
         data["acts"], data["events"], recording, transcripts_dir or DEFAULT_TRANSCRIPTS
     )
+    data["code"] = code if isinstance(code, dict) else {}
     data["blast"] = _script("stage_blast").blast_for(data["acts"], data["events"])
     validate(data)
     return data

@@ -11,6 +11,7 @@ import copy
 import inspect
 import json
 import math
+import re
 import string
 from collections import Counter
 from pathlib import Path
@@ -30,7 +31,9 @@ RANGES = {"forge": (0, 31), "reuse": (32, 37), "attack": (38, 102), "software": 
 
 @pytest.fixture(scope="module")
 def data() -> dict[str, Any]:
-    return stage.build(MAIN)
+    """The beats of the events alone (S10's part): the turns, the code and the Blast Radius are other patches' and have their own tests."""
+    meta, raw, transcript = stage.read_recording(MAIN)
+    return stage.from_parts(meta, raw, transcript, Counter())
 
 
 def _act(data: dict[str, Any], act: str) -> dict[str, Any]:
@@ -197,10 +200,9 @@ def test_a_beat_that_was_not_measured_is_not_given_a_number(data: dict[str, Any]
     assert submitted["permissions"] == {"browser": False, "inputs": True, "network_hosts": 0, "secrets": 0}
 
 
-def test_forge_submit_text_is_capped(data: dict[str, Any]) -> None:
-    turns = [b for act in data["acts"] for b in act["beats"] if b["kind"] in ("say", "call")]
-    if not turns:
-        pytest.skip("the scripted turns arrive with S11")
+def test_forge_submit_text_is_capped() -> None:
+    turns = [b for act in stage.build(MAIN)["acts"] for b in act["beats"] if b["kind"] in ("say", "call")]
+    assert turns, "the scripted turns (S11) are part of the full build"
     assert all(len(b["text"]) <= 240 for b in turns if b["kind"] == "say")
     assert all(b["preview"] is None for b in turns if b["kind"] == "call" and b["tool"] == "forge_submit")
 
@@ -335,7 +337,7 @@ def test_the_two_stubs_have_the_names_s11_and_s13_replace() -> None:
         "transcripts_dir",
     ]
     assert list(inspect.signature(blast.blast_for).parameters) == ["acts", "events"]
-    assert transcripts.add_turns([], [], None, Path(".")) is None
+    assert transcripts.add_turns([], [], None, Path(".")) == {}  # no acts: nothing to weave and no code
     assert blast.blast_for([], []) == {}
 
 
@@ -379,4 +381,6 @@ def test_the_dropped_counts_are_printed(tmp_path: Path, capsys: pytest.CaptureFi
     assert (
         "dropped 10 (fact_key)" in captured.err
     )  # examples_live_skipped x4, phase_ms x3, state_sha256 x3: nowhere in the schema
-    assert "150 events, 54 beats" in captured.out
+    assert re.search(
+        r"150 events, \d+ beats", captured.out
+    )  # the number of beats is S11's to change, not this test's
