@@ -1,0 +1,163 @@
+/* The Stage's chat pane (S40a). Tokens only; a tick, a cross or a word always sits beside a colour. Proven by tests/test_stage_chat.py. */
+
+#stg-pane-chat .stg-chat {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+#stg-pane-chat .stg-chat-log {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--stg-gap);
+  overflow-y: auto;
+}
+
+#stg-pane-chat .stg-chat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#stg-pane-chat .stg-chat-entry {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+#stg-pane-chat .stg-chat-bubble {
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--stg-line);
+  border-radius: var(--stg-radius);
+}
+
+#stg-pane-chat .stg-chat-task {
+  background: var(--stg-surface);
+}
+
+#stg-pane-chat .stg-chat-say {
+  border-left: 4px solid var(--stg-accent);
+}
+
+#stg-pane-chat .stg-chat-label {
+  display: block;
+  color: var(--stg-dim);
+  font: 600 0.75rem/1.4 var(--sans);
+}
+
+#stg-pane-chat .stg-chat-text {
+  margin: 0.2rem 0 0;
+  font: 400 0.92rem/1.5 var(--serif);
+  white-space: pre-wrap;
+}
+
+#stg-pane-chat .stg-chat-bubble.is-typing .stg-chat-text::after {
+  content: "▍";
+  color: var(--stg-dim);
+}
+
+#stg-pane-chat .stg-chat-card {
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--stg-line);
+  border-radius: var(--stg-radius);
+  background: var(--stg-surface);
+}
+
+#stg-pane-chat .stg-chat-tool {
+  font: 600 0.85rem/1.4 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+#stg-pane-chat .stg-chat-timing {
+  margin: 0.15rem 0 0;
+  color: var(--stg-dim);
+  font: 400 0.78rem/1.4 var(--mono);
+}
+
+#stg-pane-chat .stg-chat-verify {
+  display: flex;
+  gap: 0.4rem;
+  align-items: baseline;
+  margin: 0.3rem 0 0;
+  font: 400 0.8rem/1.4 var(--sans);
+}
+
+#stg-pane-chat .stg-chat-verified .stg-chat-mark {
+  color: var(--stg-pass);
+}
+
+#stg-pane-chat .stg-chat-unchecked {
+  color: var(--stg-dim);
+}
+
+#stg-pane-chat .stg-chat-mark {
+  font-weight: 700;
+}
+
+#stg-pane-chat .stg-chat-preview {
+  max-height: 9rem;
+  margin: 0.4rem 0 0;
+  padding: 0.4rem 0.5rem;
+  overflow: auto;
+  border: 1px solid var(--stg-line);
+  border-radius: var(--stg-radius);
+  font: 400 0.78rem/1.45 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#stg-pane-chat .stg-chat-code {
+  margin: 0.4rem 0 0;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--stg-line);
+  border-radius: var(--stg-radius);
+  background: transparent;
+  color: var(--stg-ink);
+  font: 600 0.8rem/1.4 var(--sans);
+  cursor: pointer;
+}
+
+#stg-pane-chat .stg-chat-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.5rem;
+  align-items: baseline;
+  margin-left: 1rem;
+  font: 400 0.82rem/1.4 var(--mono);
+}
+
+#stg-pane-chat .stg-chat-result .stg-chat-tool {
+  font-weight: 400;
+}
+
+#stg-pane-chat .stg-chat-size {
+  color: var(--stg-dim);
+}
+
+#stg-pane-chat .stg-chat-ok .stg-chat-mark,
+#stg-pane-chat .stg-chat-ok .stg-chat-word {
+  color: var(--stg-pass);
+}
+
+#stg-pane-chat .stg-chat-failed .stg-chat-mark,
+#stg-pane-chat .stg-chat-failed .stg-chat-word,
+#stg-pane-chat .stg-chat-failed .stg-chat-sys {
+  color: var(--stg-fail);
+}
+
+#stg-pane-chat .stg-chat-result .stg-chat-word {
+  font-weight: 700;
+}
+
+#stg-pane-chat .stg-chat-system {
+  color: var(--stg-dim);
+  font: 400 0.82rem/1.4 var(--sans);
+}
+
+#stg-pane-chat .stg-chat-verdict {
+  font-weight: 700;
+}
