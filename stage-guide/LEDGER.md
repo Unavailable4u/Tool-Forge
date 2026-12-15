@@ -2,7 +2,7 @@
 
 It is the only place that says what state the work is in. **Only the person in charge edits it, after a merge.** A session that finishes a patch writes `stage-guide/done/<ID>.md` instead (status, date, one line, tests run, anything left over, or `BLOCKED` on the first line), so two sessions never edit the same table row and never conflict on merge.
 
-**Progress: 0 of 34 required patches done. 0 of 7 optional patches done.**
+**Progress: 13 of 34 required patches done. 0 of 7 optional patches done.**
 
 Statuses: `todo`, `doing`, `review`, `done`, `blocked`.
 Sizes: `S` = about 150 changed lines or fewer, `M` = about 400 or fewer. Anything bigger was already split into lettered sub-patches (`S30a`, `S30b`, `S30c`). If a session finds its patch does not fit, it stops, writes a Blocker, and proposes a split. It does not push a half patch.
@@ -22,21 +22,21 @@ Columns: `Needs` must be `done` before starting. `Parallel with` lists patches t
 
 | ID | Title | Track | Wave | Needs | Parallel with | Size | Status | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| S00 | Scaffold, lazy loader, budgets | 0 | 0 | none | none | M | todo | |
-| S01 | Contracts, schema, sample data, test helpers | 0 | 0 | S00 | none | M | todo | |
-| S10 | Data builder core: events to beats and time map | D | 1 | S01 | S12 S20 S21 S22 S30a | M | todo | |
-| S12 | Narration script and glossary terms | D | 1 | S01 | S10 S20 S21 S22 S30a | M | todo | |
-| S20 | Model: `stateAt` and Node tests | E | 1 | S01 | S10 S12 S21 S22 S30a | M | todo | |
-| S21 | Clock: play, pause, seek, speed | E | 1 | S01 | S10 S12 S20 S22 S30a | S | todo | |
-| S22 | CSS tokens, layout, reduced motion | E | 1 | S00 | S10 S12 S20 S21 S30a | M | todo | |
-| S30a | Scene SVG asset | E | 1 | S01 | S10 S12 S20 S21 S22 | M | todo | |
-| S11 | Scripted turns, code excerpts, hash check | D | 2 | S10 | S13 S23 | M | todo | |
-| S13 | Blast Radius model from events | D | 2 | S10 | S11 S23 | S | todo | |
-| S23 | Boot: mount, lazy load, fallback | E | 2 | S20 S21 S22 | S11 S13 | M | todo | |
-| S14 | Build integration, drift test, illustrative fallback | D | 3 | S11 S12 S13 | S30b S40a S50a S63 S70 S71 | M | todo | |
+| S00 | Scaffold, lazy loader, budgets | 0 | 0 | none | none | M | done | `done/S00.md` |
+| S01 | Contracts, schema, sample data, test helpers | 0 | 0 | S00 | none | M | done | `done/S01.md` |
+| S10 | Data builder core: events to beats and time map | D | 1 | S01 | S12 S20 S21 S22 S30a | M | done | `done/S10.md` |
+| S12 | Narration script and glossary terms | D | 1 | S01 | S10 S20 S21 S22 S30a | M | done | `done/S12.md` |
+| S20 | Model: `stateAt` and Node tests | E | 1 | S01 | S10 S12 S21 S22 S30a | M | done | `done/S20.md` |
+| S21 | Clock: play, pause, seek, speed | E | 1 | S01 | S10 S12 S20 S22 S30a | S | done | `done/S21.md` |
+| S22 | CSS tokens, layout, reduced motion | E | 1 | S00 | S10 S12 S20 S21 S30a | M | done | `done/S22.md` |
+| S30a | Scene SVG asset | E | 1 | S01 | S10 S12 S20 S21 S22 | M | done | `done/S30a.md` |
+| S11 | Scripted turns, code excerpts, hash check | D | 2 | S10 | S13 S23 | M | done | `done/S11.md` |
+| S13 | Blast Radius model from events | D | 2 | S10 | S11 S23 | S | done | `done/S13.md` |
+| S23 | Boot: mount, lazy load, fallback | E | 2 | S20 S21 S22 | S11 S13 | M | done | `done/S23.md` |
+| S14 | Build integration, drift test, illustrative fallback | D | 3 | S11 S12 S13 | S30b S40a S50a S63 S70 S71 | M | done | `done/S14.md` |
 | S30b | Scene renderer: parts, highlights | E | 3 | S23 S30a | S14 S40a S50a S63 S70 S71 | M | todo | |
 | S40a | Chat pane: bubbles, typing, tool cards | E | 3 | S23 | S14 S30b S50a S63 S70 S71 | M | todo | |
-| S50a | Ledger pane: live event list | E | 3 | S23 | S14 S30b S40a S63 S70 S71 | S | todo | |
+| S50a | Ledger pane: live event list | E | 3 | S23 | S14 S30b S40a S63 S70 S71 | S | done | `done/S50a.md` |
 | S63 | Reuse comparison bars | E | 3 | S23 | S14 S30b S40a S50a S70 S71 | S | todo | |
 | S70 | Controls, timeline, act tabs, keyboard | C | 3 | S21 S23 | S14 S30b S40a S50a S63 S71 | M | todo | |
 | S71 | Narration panel, Simple and Technical | C | 3 | S12 S23 | S14 S30b S40a S50a S63 S70 | S | todo | |
@@ -131,3 +131,17 @@ Critical path (the longest chain of sessions that cannot overlap): S00, S01, S20
 ## Done log
 
 (one line per merged patch: `date | ID | branch | what changed | tests run`)
+
+| 2026-12-15 | S00 | shaikh | `--with-stage` build flag, 1.9 KB lazy loader, stage shell and container ids, `core_size` and `stage_size` budgets, `tests/test_stage_static.py` | `done/S00.md` |
+| 2026-12-15 | S01 | shaikh | Contracts copy, `stage.schema.json`, illustrative sample, stage test helpers (Node runner and DOM stand-in) | `done/S01.md` |
+| 2026-12-15 | S30a | shaikh | `scene.svg` with every part id of contracts section 3, and its 7 tests | `done/S30a.md`: 19 passed with the static tests |
+| 2026-12-15 | S22 | shaikh | `00-tokens.css`, `10-layout.css`, `90-motion.css` and 8 CSS tests | `done/S22.md`: 20 passed with the static tests |
+| 2026-12-15 | S12 | shaikh | `stage_script.json`: 52 narration keys in two registers, 6 stage-only terms, `ui` strings; 17 tests | `done/S12.md` |
+| 2026-12-15 | S21 | shaikh | `20-clock.js` virtual clock and 16 tests | `done/S21.md`: 28 passed with the static tests |
+| 2026-12-15 | S20 | shaikh | `10-model.js` (`build`, `stateAt`, `beatIndexAt`, `stepTarget`, `acts`) and its Node tests | `done/S20.md` |
+| 2026-12-15 | S10 | shaikh | `build_stage_data.py` (events to beats, rooms, time map, schema check) and the two stubs | `done/S10.md` |
+| 2026-12-15 | S11 | shaikh | Scripted turns, hash check, tool code (`stage_transcripts.py`) | `done/S11.md` |
+| 2026-12-15 | S13 | shaikh | Blast Radius entries from events (`stage_blast.py`), 10 tests | `done/S13.md`: 37 passed with the data tests; group 383 passed, 1 more skipped, plus the known Windows failures |
+| 2026-12-15 | S23 | shaikh | `90-boot.js`: mount, lazy load, status line, fallback | `done/S23.md` |
+| 2026-12-15 | S14 | shaikh | Build integration, drift test, illustrative fallback | `done/S14.md` |
+| 2026-12-15 | S50a | shaikh | `50-ledger.js` and `50-ledger.css`: live event list, newest first, real times | `done/S50a.md`: 33 passed with the static and CSS tests; group 422 passed, 1 skipped, plus the known Windows failures |
