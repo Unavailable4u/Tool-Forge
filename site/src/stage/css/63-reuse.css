@@ -1,0 +1,98 @@
+/* The Stage's reuse pane (S63). Tokens only; every bar also has its value in words and numbers beside it, and a missing value is
+   hatched with the words "not measured" and has no bar. The bars grow with transform only. Proven by tests/test_stage_reuse.py. */
+
+@keyframes stg-bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(var(--stg-bar, 0));
+  }
+}
+
+#stg-pane-reuse .stg-reuse {
+  box-sizing: border-box;
+  max-height: 100%;
+  padding: var(--stg-gap);
+  overflow: auto;
+}
+
+#stg-pane-reuse .stg-reuse-hint {
+  margin: 0 0 var(--stg-gap);
+  font: 600 0.9rem/1.5 var(--sans);
+}
+
+#stg-pane-reuse .stg-reuse-intro {
+  margin: 0 0 var(--stg-gap);
+  color: var(--stg-dim);
+  font: 400 0.85rem/1.5 var(--serif);
+}
+
+#stg-pane-reuse .stg-reuse-row {
+  margin: 0 0 var(--stg-gap);
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--stg-line);
+}
+
+#stg-pane-reuse .stg-reuse-title {
+  margin: 0 0 0.25rem;
+  font: 700 0.85rem/1.4 var(--sans);
+}
+
+#stg-pane-reuse .stg-reuse-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.6rem;
+  align-items: center;
+  margin: 0 0 0.4rem;
+}
+
+#stg-pane-reuse .stg-reuse-act {
+  flex: 0 0 100%;
+  color: var(--stg-dim);
+  font: 400 0.8rem/1.4 var(--sans);
+}
+
+/* the left edge is the zero line, so a bar of length 0 still reads as 0 */
+#stg-pane-reuse .stg-reuse-track {
+  flex: 1 1 6rem;
+  min-width: 0;
+  height: 0.9rem;
+  border-left: 2px solid var(--stg-ink);
+}
+
+#stg-pane-reuse .stg-reuse-missing {
+  background-image: repeating-linear-gradient(45deg, transparent 0 6px, var(--stg-line) 6px 8px);
+}
+
+#stg-pane-reuse .stg-reuse-bar {
+  display: block;
+  height: 100%;
+  background: var(--stg-ink);
+  transform: scaleX(var(--stg-bar, 0));
+  transform-origin: left center;
+}
+
+#stg-pane-reuse .stg-reuse-line[data-act="reuse"] .stg-reuse-bar {
+  background: var(--stg-accent);
+}
+
+#stg-pane-reuse .stg-reuse-value {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 600 0.85rem/1.4 var(--mono);
+}
+
+#stg-pane-reuse .stg-reuse-note {
+  margin: var(--stg-gap) 0 0;
+  color: var(--stg-dim);
+  font: 400 0.82rem/1.5 var(--serif);
+}
+
+/* 400 ms, transform only; with reduced motion the bars simply stand at their length */
+@media (prefers-reduced-motion: no-preference) {
+  #stg-pane-reuse .stg-bar-grow {
+    animation: stg-bar-grow 400ms ease-out both;
+  }
+}
