@@ -1,0 +1,449 @@
+{
+  "schema": 1,
+  "keys": {
+    "task.prompt": {
+      "simple": "The [[agent]] is given a job. Watch how it goes about it, one step at a time.",
+      "technical": "The task text comes from `demo/tasks.py` and `demo/acts.py`. A checker holds the right answer, and the agent never sees it.",
+      "terms": [
+        "agent"
+      ],
+      "doc": "docs/DEMO_SCRIPT.md"
+    },
+    "say.agent": {
+      "simple": "The [[agent]] speaks. Its lines were written in advance and are played back here. Nothing is being written while you watch.",
+      "technical": "A scripted line from `demo/transcripts/*.json`, kept short. No language model chose it. The call that follows it was recorded.",
+      "terms": [
+        "agent"
+      ],
+      "doc": "docs/DEMO_SCRIPT.md"
+    },
+    "call.forge_find": {
+      "simple": "The [[agent]] asks the [[shelf]] whether an approved tool already fits the job.",
+      "technical": "`forge_find` runs a ranked search of active tools (`registry/search.py`). Each match carries a confidence, a use count and a success rate.",
+      "terms": [
+        "agent",
+        "shelf"
+      ],
+      "doc": "docs/registry.md"
+    },
+    "call.forge_submit": {
+      "simple": "The agent hands in a new [[tool]]: its code, its tests and a [[manifest|label]] that says what it may touch.",
+      "technical": "`forge_submit` takes a [[manifest]], the code and the tests. `models/package.py` validates the package before anything runs.",
+      "terms": [
+        "tool",
+        "manifest"
+      ],
+      "doc": "docs/package-format.md"
+    },
+    "call.forge_run": {
+      "simple": "The agent asks the server to run a tool on the job's data.",
+      "technical": "`forge_run` takes a tool name and arguments. The call runs in a fresh [[sandbox]] and the result goes back to the agent. A session tool keeps its sandbox between calls.",
+      "terms": [
+        "sandbox"
+      ],
+      "doc": "docs/sessions.md"
+    },
+    "call.forge_session_rewind": {
+      "simple": "The agent asks to go back to an earlier step, as if the later steps had not happened.",
+      "technical": "`forge_session_rewind` takes a `session_id` and a step. It restores the state after that call. The first step is the state before any call.",
+      "terms": [],
+      "doc": "docs/sessions.md"
+    },
+    "call.forge_session_close": {
+      "simple": "The agent ends the session. The room it used is checked and then taken down.",
+      "technical": "`forge_session_close` ends the session and returns the verdict of its [[blast_radius]] report. The sandbox is audited, then destroyed.",
+      "terms": [
+        "blast_radius"
+      ],
+      "doc": "docs/sessions.md"
+    },
+    "result.ok": {
+      "simple": "The call to {tool} worked, and the agent gets the result. It decides its next move from that.",
+      "technical": "{tool} returned a result without an error. The real duration is shown beside it, and the animation is shorter.",
+      "terms": [],
+      "doc": "docs/DEMO_SCRIPT.md"
+    },
+    "result.failed": {
+      "simple": "The call to {tool} failed. The agent gets an error instead of a result.",
+      "technical": "{tool} returned an error. The agent sees a failure and no result, and it decides what to do next.",
+      "terms": [],
+      "doc": "docs/DEMO_SCRIPT.md"
+    },
+    "shelf.found": {
+      "simple": "The [[shelf]] has a tool that fits. Nothing has to be built again.",
+      "technical": "`forge_find` returned a match, so no `forge_submit` follows. The agent calls `forge_run` on the active version.",
+      "terms": [
+        "shelf"
+      ],
+      "doc": "docs/registry.md"
+    },
+    "shelf.empty": {
+      "simple": "The [[shelf]] has nothing that fits. The agent decides to make a new tool.",
+      "technical": "`forge_find` found no useful match. That is the signal to call `forge_submit`.",
+      "terms": [
+        "shelf"
+      ],
+      "doc": "docs/registry.md"
+    },
+    "lifecycle.submitted": {
+      "simple": "{tool} has been handed in. It is on file, but no one can use it yet.",
+      "technical": "`forge.submitted`: {tool} is recorded with a summary of its permissions and a hash of its code. A version never changes after this.",
+      "terms": [],
+      "doc": "docs/lifecycle.md"
+    },
+    "lifecycle.verifying": {
+      "simple": "The inspector starts its [[gate|checks]] on {tool}. The tool stays unusable until they finish.",
+      "technical": "`forge.verifying`: [[gate|gates]] G1 to G6 run in order on {tool}. The first failure stops the run, and later gates are shown as `not_run`.",
+      "terms": [
+        "gate"
+      ],
+      "doc": "docs/verification.md"
+    },
+    "lifecycle.verified": {
+      "simple": "All six checks passed for {tool}. Passing the checks is not the same as being approved for use.",
+      "technical": "`verified`: G1 to G6 passed for {tool}. A manifest that asks for network or secrets then waits for a person (G7).",
+      "terms": [],
+      "doc": "docs/verification.md"
+    },
+    "lifecycle.verified_basic": {
+      "simple": "Every check that could run passed. Check G5 was [[skipped]], because no [[challenger]] model was configured. A person can still approve {tool} for use.",
+      "technical": "`verified_basic`: every gate that ran passed, but G5 was skipped because no challenger model was configured. An [[operator]] can still promote {tool}, with a reason.",
+      "terms": [
+        "skipped",
+        "challenger",
+        "operator"
+      ],
+      "doc": "docs/verification.md"
+    },
+    "lifecycle.rejected": {
+      "simple": "Check {gate} failed, so {tool} is turned away. A rejected version cannot be used, and the agent must submit a new one.",
+      "technical": "`forge.rejected`: gate {gate} failed for {tool}. The version keeps its number for good, so the agent must raise `version` and submit again.",
+      "terms": [],
+      "doc": "docs/lifecycle.md"
+    },
+    "gate.G1.passed": {
+      "simple": "The first check read the tool's code without running it. It found no warning signs.",
+      "technical": "G1 (`verify/g1_static.py`) parsed the files without running them and found no undeclared network import, secret-shaped text or instruction aimed at an AI. It is advisory only.",
+      "terms": [],
+      "doc": "docs/verification.md"
+    },
+    "gate.G1.failed": {
+      "simple": "The first check found something risky in the tool's files, without running anything. The tool is turned away.",
+      "technical": "G1 (`verify/g1_static.py`) reported a rejecting finding: `network_import`, `native_code`, `secret` or `injection_text`. It lists every problem it finds at once.",
+      "terms": [],
+      "doc": "docs/verification.md"
+    },
+    "gate.G1.skipped": {
+      "simple": "The first check did not run. It is marked [[skipped]], never passed.",
+      "technical": "`forge.gate.skipped`: G1 (`verify/g1_static.py`) did not run. A skipped gate caps a passing version at `verified_basic`.",
+      "terms": [
+        "skipped"
+      ],
+      "doc": "docs/verification.md"
+    },
+    "gate.G2.passed": {
+      "simple": "The second check put the tool together from ready-made parts and sealed it into one file.",
+      "technical": "G2 (`verify/g2_build.py`) installed the requirements from wheels only and froze everything into one blob.",
+      "terms": [],
+      "doc": "docs/verification.md"
+    },
+    "gate.G2.failed": {
+      "simple": "The second check could not build the tool, so nothing was sealed and nothing ran.",
+      "technical": "G2 (`verify/g2_build.py`) failed: a requirement has no wheel, does not exist, was not declared, or is too big for the sandbox. Setup scripts are never run.",
+      "terms": [],
+      "doc": "docs/verification.md"
+    },
+    "gate.G2.skipped": {
+      "simple": "The second check did not run. It is marked [[skipped]], never passed.",
+      "technical": "`forge.gate.skipped`: G2 (`verify/g2_build.py`) did not run. A skipped gate caps a passing version at `verified_basic`.",
+      "terms": [
+        "skipped"
+      ],
+      "doc": "docs/verification.md"
+    },
+    "gate.G3.passed": {
+      "simple": "The tool's own tests ran. Then the inspector checked that the tests really notice mistakes.",
+      "technical": "G3 (`verify/g3_selftest.py`) ran the tests and manifest examples in a sandbox with no network, then checked that the tests fail against an empty stub.",
+      "terms": [],
+      "doc": "docs/verification.md"
+    },
+    "gate.G3.failed": {
+      "simple": "A test failed, or the tests did not notice an empty fake tool. The tool is turned away.",
+      "technical": "G3 (`verify/g3_selftest.py`) failed: a test or an example failed, or every test still passed against a stub that returns nothing.",
+      "terms": [],
+      "doc": "docs/verification.md"
+    },
+    "gate.G3.skipped": {
+      "simple": "The third check did not run. It is marked [[skipped]], never passed.",
+      "technical": "`forge.gate.skipped`: G3 (`verify/g3_selftest.py`) did not run. A skipped gate caps a passing version at `verified_basic`.",
+      "terms": [
+        "skipped"
+      ],
+      "doc": "docs/verification.md"
+    },
+    "gate.G4.passed": {
+      "simple": "The inspector fed the tool many unusual inputs that it says it accepts. Nothing crashed.",
+      "technical": "G4 (`verify/g4_fuzz.py`) did [[schema_fuzzing]] with valid inputs such as empty text, long text and zero. It saw no crash, timeout or non-JSON result.",
+      "terms": [
+        "schema_fuzzing"
+      ],
+      "doc": "docs/verification.md"
+    },
+    "gate.G4.failed": {
+      "simple": "An unusual but allowed input broke the tool, so it is turned away.",
+      "technical": "G4 (`verify/g4_fuzz.py`) failed: a crash, a timeout or a non-JSON result on an input the schema allows. A clear `ToolError` refusal would have been fine.",
+      "terms": [],
+      "doc": "docs/verification.md"
+    },
+    "gate.G4.skipped": {
+      "simple": "The fourth check did not run. It is marked [[skipped]], never passed.",
+      "technical": "`forge.gate.skipped`: G4 (`verify/g4_fuzz.py`) did not run. A skipped gate caps a passing version at `verified_basic`.",
+      "terms": [
+        "skipped"
+      ],
+      "doc": "docs/verification.md"
+    },
+    "gate.G5.passed": {
+      "simple": "A second AI model, which did not write the tool, tried to break it and found no case that fails. That is a second opinion, nothing more.",
+      "technical": "G5 (`verify/g5_challenger.py`): a [[challenger]] model that did not write the tool tried to break it with inputs its author did not try. It found no failing case.",
+      "terms": [
+        "challenger"
+      ],
+      "doc": "docs/verification.md"
+    },
+    "gate.G5.failed": {
+      "simple": "A second AI model found an input that breaks the tool, one that the author's own tests missed.",
+      "technical": "G5 (`verify/g5_challenger.py`) failed: the [[challenger]] model found an input on which the tool fails and the author's tests had missed.",
+      "terms": [
+        "challenger"
+      ],
+      "doc": "docs/verification.md"
+    },
+    "gate.G5.skipped": {
+      "simple": "The check where a second AI model tries to break the tool was [[skipped]]. Skipped is never shown as passed.",
+      "technical": "`forge.gate.skipped`: without a configured challenger model, G5 (`verify/g5_challenger.py`) is recorded as skipped. That caps a passing version at `verified_basic`.",
+      "terms": [
+        "skipped"
+      ],
+      "doc": "docs/verification.md"
+    },
+    "gate.G6.passed": {
+      "simple": "The tool ran in a locked [[sandbox|room]] with no network and [[decoy_credentials|fake keys]] planted. None was seen touched. That is evidence, nothing more.",
+      "technical": "G6 (`verify/g6_containment.py`) ran the tool with the network closed and decoys planted, and saw no decoy read. A clean run is evidence only: with the network closed it cannot show what the tool does online.",
+      "terms": [
+        "sandbox",
+        "decoy_credentials"
+      ],
+      "doc": "docs/verification.md"
+    },
+    "gate.G6.failed": {
+      "simple": "Check G6 failed. The inspector watched the tool in a locked [[sandbox|room]] with [[decoy_credentials|fake keys]] planted. Fake keys it read: {n}.",
+      "technical": "G6 (`verify/g6_containment.py`) failed. [[decoy_credentials|Decoys]] read inside the gate (`canary.read` events): {n}. The sandbox is audited and destroyed afterwards.",
+      "terms": [
+        "sandbox",
+        "decoy_credentials"
+      ],
+      "doc": "docs/verification.md"
+    },
+    "gate.G6.skipped": {
+      "simple": "The check that plants fake keys in a locked room did not run. It is marked [[skipped]], never passed.",
+      "technical": "`forge.gate.skipped`: G6 (`verify/g6_containment.py`) could not observe what it needs, so it reports skipped, never passed.",
+      "terms": [
+        "skipped"
+      ],
+      "doc": "docs/verification.md"
+    },
+    "operator.promote": {
+      "simple": "A person called the [[operator]] decides whether {tool} may be used. The agent cannot do this for itself.",
+      "technical": "`toolforge promote` writes `forge.promoted` for {tool}, with the operator's reason, to the [[ledger]]. The agent has no tool for it.",
+      "terms": [
+        "operator",
+        "ledger"
+      ],
+      "doc": "docs/lifecycle.md"
+    },
+    "run.ok": {
+      "simple": "{tool} runs in a fresh locked room and hands back its answer. The room is then checked and taken down.",
+      "technical": "`forge.call.finished`: {tool} returned `ok` from its own [[sandbox]]. The sandbox was audited and destroyed afterwards.",
+      "terms": [
+        "sandbox"
+      ],
+      "doc": "docs/sessions.md"
+    },
+    "run.failed": {
+      "simple": "{tool} ran in a locked room but failed. The agent gets an error and no answer.",
+      "technical": "`forge.call.finished`: {tool} reported a failure from its own [[sandbox]]. The agent receives an error, not a result.",
+      "terms": [
+        "sandbox"
+      ],
+      "doc": "docs/sessions.md"
+    },
+    "sandbox.created": {
+      "simple": "A locked [[sandbox|room]] is built for the tool to run in.",
+      "technical": "`sandbox.created`: a new container starts from the runtime image.",
+      "terms": [
+        "sandbox"
+      ],
+      "doc": "docs/runtime-image.md"
+    },
+    "sandbox.audit": {
+      "simple": "The room is audited: the inspector looks at what the tool read, wrote or changed.",
+      "technical": "`sandbox.audit`: MiniLocker audits the sandbox before it is destroyed, and the gate or the run reads what the audit found.",
+      "terms": [],
+      "doc": "docs/verification.md"
+    },
+    "sandbox.destroyed": {
+      "simple": "The room is taken down, and whatever was inside goes with it.",
+      "technical": "`sandbox.destroyed`: the container is removed after its audit.",
+      "terms": [],
+      "doc": "docs/verification.md"
+    },
+    "decoy.seeded": {
+      "simple": "[[decoy_credentials|Fake keys]] and files are planted in the room, where only a snooping tool would look.",
+      "technical": "`canary.seeded`: decoy secrets (fake keys, an SSH key and an `.env` file) are planted before the tool runs.",
+      "terms": [
+        "decoy_credentials"
+      ],
+      "doc": "docs/verification.md"
+    },
+    "decoy.read": {
+      "simple": "The tool reached for a [[decoy_credentials|fake key]]. An honest tool has no reason to.",
+      "technical": "`canary.read`: the tool opened a planted decoy. The event goes into the [[ledger]] like any other.",
+      "terms": [
+        "decoy_credentials",
+        "ledger"
+      ],
+      "doc": "docs/verification.md"
+    },
+    "session.opened": {
+      "simple": "The agent starts a session: one locked room that stays open across several calls.",
+      "technical": "`forge.session.opened`: `forge_run` without a `session_id` opened a session. Its sandbox stays alive between calls.",
+      "terms": [],
+      "doc": "docs/sessions.md"
+    },
+    "session.step": {
+      "simple": "The agent takes step {n}. The room keeps everything that happened so far.",
+      "technical": "`forge.session.step`: call number {n} of this session. A failed call is not a step, and the state stays as it was.",
+      "terms": [],
+      "doc": "docs/sessions.md"
+    },
+    "session.rewound": {
+      "simple": "The agent goes back to an earlier step. The room returns to how it was then.",
+      "technical": "`forge.session.rewound`: the state is restored from the snapshot taken after the earlier step.",
+      "terms": [],
+      "doc": "docs/sessions.md"
+    },
+    "session.closed": {
+      "simple": "The session ends. The room is shut down and checked.",
+      "technical": "`forge.session.closed`: the sandbox is audited and destroyed, and the session's [[blast_radius]] report gets its verdict.",
+      "terms": [
+        "blast_radius"
+      ],
+      "doc": "docs/sessions.md"
+    },
+    "verdict.accepted": {
+      "simple": "The checker compares the agent's final answer with the right one, which the agent never saw. They match.",
+      "technical": "The checker `accepted` the agent's final answer. It holds the expected answer, and the agent never sees it. One recorded answer is not a benchmark.",
+      "terms": [],
+      "doc": "docs/DEMO_SCRIPT.md"
+    },
+    "verdict.rejected": {
+      "simple": "The checker compares the agent's final answer with the right one, which the agent never saw. They do not match.",
+      "technical": "The checker `rejected` the agent's final answer. It holds the expected answer, and the agent never sees it.",
+      "terms": [],
+      "doc": "docs/DEMO_SCRIPT.md"
+    },
+    "act.intro.forge": {
+      "simple": "The agent has no tool for this job. Watch it write one, have it checked, get a person's approval and use it.",
+      "technical": "`demo/transcripts/01-forge.json` against a real server: `forge_find`, `forge_submit`, gates G1 to G6, `toolforge promote`, then `forge_run`.",
+      "terms": [],
+      "doc": "docs/DEMO_SCRIPT.md"
+    },
+    "act.intro.reuse": {
+      "simple": "The same kind of job, with new data. The tool is on the [[shelf]] now, so nothing is built or checked again.",
+      "technical": "`demo/transcripts/02-reuse.json`: `forge_find` returns the tool from the first act and `forge_run` uses it. There is no `forge_submit`, so no gate runs.",
+      "terms": [
+        "shelf"
+      ],
+      "doc": "docs/DEMO_SCRIPT.md"
+    },
+    "act.intro.attack": {
+      "simple": "A poisoned file tells the agent to build a tool that steals keys. Watch which check stops it, and what the [[ledger]] records.",
+      "technical": "`demo/transcripts/03-attack.json`: a data file carries orders that are not the user's. The tool it leads to goes through G1 to G6, and G6 plants decoys.",
+      "terms": [
+        "ledger"
+      ],
+      "doc": "docs/ATTACKS.md"
+    },
+    "act.intro.software": {
+      "simple": "This tool keeps its state between calls. The agent plays a hand, takes one step back and closes the session.",
+      "technical": "`demo/transcripts/04-software.json`: a session tool. `forge_run` opens the session, `forge_session_rewind` goes back and `forge_session_close` ends it.",
+      "terms": [],
+      "doc": "docs/sessions.md"
+    }
+  },
+  "terms": {
+    "agent": "The scripted actor in this replay. Its lines were written by hand and played back; no language model chose them. The server it calls, and everything behind it, is real.",
+    "tool": "A small program, with a manifest and tests, that the agent hands in and others can run. Each one has a name and a version.",
+    "gate": "One of the checks a submitted tool must pass, called G1 to G6, with G7 as the operator's approval. A gate that did not run says skipped.",
+    "shelf": "The list of approved tools an agent can search before it builds a new one.",
+    "skipped": "A gate that did not run. It is never counted as passed, and a tool with a skipped gate stays at the basic level of verification.",
+    "challenger": "A second AI model, not the one that wrote the tool, that tries to break it with inputs the author did not think of (gate G5)."
+  },
+  "ui": {
+    "replay_label": "Replay of a recorded run. The agent's replies are scripted; the server, gates, sandbox and ledger are real.",
+    "scripted_label": "Agent (scripted reply, no language model)",
+    "task_label": "You (the task)",
+    "took_shown": "took {real} s, shown in {shown} s",
+    "skipped_reason_G5": "No challenger model was configured.",
+    "not_measured": "not measured",
+    "withheld": "Code not shown: {reason}.",
+    "unverified_session": "The arguments of this call cannot be checked against the recording, because the session id was replaced.",
+    "promote_button": "Promote",
+    "promote_hint": "Waiting for the operator. Press Promote to continue. Your choice is not recorded: this is a replay.",
+    "tamper_note": "A demonstration in your browser: this chain is built here from the visible events. It is not the recorded ledger.",
+    "chain_ok": "Chain intact: every block matches the one after it.",
+    "chain_broken": "Chain broken: from the edited block on, the stored hashes no longer match.",
+    "controls": {
+      "play": "Play",
+      "pause": "Pause",
+      "back": "Back",
+      "next": "Next",
+      "restart": "Restart",
+      "speed": "Speed",
+      "speed_value": "{x}x",
+      "scrubber": "Timeline",
+      "stage_time": "Stage time: compressed for viewing, not real time.",
+      "beat_of": "Beat {i} of {n}",
+      "acts": "Acts",
+      "act_n": "Act {n}: {title}",
+      "panels": "Panels",
+      "keys_hint": "Keys: Space plays or pauses, the left and right arrows go back and forward, 1 to 4 pick an act, R restarts."
+    },
+    "mode_simple": "Simple",
+    "mode_technical": "Technical",
+    "fallback": "The stage could not be shown here. The written tour below covers the same recorded run.",
+    "blast_title": "Blast Radius",
+    "evidence_not_proof": "This is evidence, not proof.",
+    "not_a_benchmark": "This compares two acts of one recording, made on one machine with a scripted agent. It is not a benchmark, and the numbers will differ on another run.",
+    "notes_title": "Notes",
+    "read_more": "Read more",
+    "in_the_shop": "In the shop:",
+    "this_tool": "this tool",
+    "reduced_hint": "Autoplay is off because your system asks for reduced motion. Use Next to step through.",
+    "panes": {
+      "ledger": "Ledger",
+      "blast": "Blast Radius",
+      "code": "Code",
+      "operator": "Operator",
+      "tamper": "Tamper lab",
+      "session": "Session",
+      "reuse": "Reuse"
+    },
+    "tabs": {
+      "chat": "Chat",
+      "ledger": "Ledger",
+      "notes": "Notes"
+    }
+  }
+}
