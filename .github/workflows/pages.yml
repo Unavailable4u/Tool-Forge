@@ -14,6 +14,12 @@ on:
       - "src/**"
       - "scripts/build_site*.py"
       - "scripts/build_tour_data.py"
+      # The Stage data (site/data/stage.json) is made from the recording by these; a change to any of them means a new file.
+      - "scripts/build_stage_data.py"
+      - "scripts/stage_transcripts.py"
+      - "scripts/stage_blast.py"
+      - "demo/**"
+      - "site/stage.schema.json"
       - "scripts/render_cover.py"
       - "README.md"
       - ".env.example"

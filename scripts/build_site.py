@@ -1075,7 +1075,8 @@ def build(
     stage_json = stage_data or site / STAGE_DATA_FILE
     if with_stage and not stage_json.is_file():
         raise SiteError(
-            f"--with-stage needs the Stage data file {stage_json}; pass --stage-data FILE or add the file"
+            f"--with-stage needs the Stage data file {stage_json}; pass --stage-data FILE, or make the file with "
+            "`python scripts/build_stage_data.py` (the site build only copies it and never makes it)"
         )
 
     results = read_results(results_path or site / "data" / "results.json")
