@@ -1,0 +1,126 @@
+/* The Stage's session filmstrip (S64). Tokens only. A frame that arrives while playing slides in through `stg-line-in` of 90-motion.css
+   (transform and opacity), which the reduced-motion block turns off. A discarded step is faded with a dashed outline, and the rewind
+   marker carries a curved arrow made of borders. No keyframes here. Proven by tests/test_stage_session.py. */
+
+#stg-pane-session .stg-sess {
+  box-sizing: border-box;
+  max-height: 100%;
+  padding: var(--stg-gap);
+  overflow-y: auto;
+}
+
+#stg-pane-session .stg-sess-title {
+  margin: 0 0 0.25rem;
+  font: 600 0.95rem/1.4 var(--sans);
+}
+
+#stg-pane-session .stg-sess-hint,
+#stg-pane-session .stg-sess-what,
+#stg-pane-session .stg-sess-numbers {
+  margin: 0 0 0.5rem;
+  color: var(--stg-dim);
+  font: 400 0.85rem/1.5 var(--serif);
+}
+
+#stg-pane-session .stg-sess-what {
+  color: var(--stg-ink);
+}
+
+/* The strip scrolls sideways inside its own box, so a phone's page does not move. */
+#stg-pane-session .stg-sess-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 1.6rem 0.25rem 0.5rem;
+}
+
+#stg-pane-session .stg-sess-strip {
+  display: flex;
+  align-items: stretch;
+  gap: var(--stg-gap);
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#stg-pane-session .stg-sess-frame {
+  position: relative;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: 9.5rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--stg-line);
+  border-radius: var(--stg-radius);
+  background: var(--stg-surface);
+  color: var(--stg-ink);
+}
+
+#stg-pane-session .stg-sess-frame:focus-visible {
+  outline: 2px solid var(--stg-indigo);
+  outline-offset: 2px;
+}
+
+#stg-pane-session .stg-sess-opened,
+#stg-pane-session .stg-sess-closed {
+  width: 7rem;
+  border-style: solid;
+  border-color: var(--stg-dim);
+}
+
+#stg-pane-session .stg-sess-step {
+  border-top: 3px solid var(--stg-indigo);
+}
+
+#stg-pane-session .stg-sess-rewound {
+  border-color: var(--stg-indigo);
+  border-left-width: 4px;
+}
+
+#stg-pane-session .stg-sess-name {
+  margin: 0 0 0.25rem;
+  font: 600 0.85rem/1.4 var(--sans);
+}
+
+#stg-pane-session .stg-sess-fact {
+  margin: 0;
+  font: 400 0.78rem/1.5 var(--mono);
+}
+
+/* A step the session went back past: faded, dashed, and labelled. */
+#stg-pane-session .stg-sess-frame.is-ghost {
+  border: 1px dashed var(--stg-dim);
+  background: transparent;
+  color: var(--stg-dim);
+  opacity: 0.55;
+}
+
+#stg-pane-session .stg-sess-ghostword {
+  margin: 0.25rem 0 0;
+  font: 600 0.75rem/1.4 var(--sans);
+  text-transform: uppercase;
+}
+
+/* The curved arrow over the rewind marker: an arch of borders that ends in an arrow head pointing down, on the step the session returned to. */
+#stg-pane-session .stg-sess-arc {
+  position: absolute;
+  top: -1.2rem;
+  left: -3.2rem;
+  width: 4.4rem;
+  height: 1.2rem;
+  border: 2px solid var(--stg-indigo);
+  border-bottom: 0;
+  border-radius: 2.2rem 2.2rem 0 0;
+}
+
+#stg-pane-session .stg-sess-arc::after {
+  content: "";
+  position: absolute;
+  bottom: -0.1rem;
+  left: -0.35rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 2px solid var(--stg-indigo);
+  border-bottom: 2px solid var(--stg-indigo);
+  transform: rotate(45deg);
+}
