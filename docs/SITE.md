@@ -93,7 +93,7 @@ There are two budgets, each held by a test:
 | What | Limit | Where |
 | --- | --- | --- |
 | Core site: everything except `stage/`, `data/stage*.json` and `social.png` | 400 KB | `core_size` in `tests/site_helpers.py`, used by three tests |
-| Stage: `stage/` and `data/stage*.json` | 350 KB | `tests/test_stage_static.py` |
+| Stage: `stage/` and `data/stage*.json` | 420 KB | `tests/test_stage_static.py` |
 
 400 KB is the project's own guard, added with the first website (commit a00607a), not a limit of GitHub Pages or Render. The core page uses most of it, which is why the Stage lives in a separate folder with its own budget instead of in more core code. Do not raise the core number to make room for the Stage.
 

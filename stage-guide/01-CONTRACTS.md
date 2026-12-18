@@ -285,9 +285,9 @@ Other pure helpers: `model.beatIndexAt(timeline, t_ms)` (the index of the beat t
 | --- | --- | --- |
 | Core site (everything except `stage/`, `data/stage*.json` and `social.png`) | 400 KB (unchanged; 367.8 KB today) | **three** tests: `tests/test_site_offline.py::test_the_whole_site_fits_the_size_budget`, `tests/test_site_build.py::test_the_site_is_small`, `tests/test_site_plots.py::test_plots_need_no_script_and_load_nothing`. S00 changes all three to call one helper in `tests/site_helpers.py` |
 | `styles.css` | 40 KB (unchanged) | existing |
-| Stage assets (`stage/` plus `data/stage.json` and `data/stage_script.json`) | 350 KB | `tests/test_site_offline.py` (S00) |
-| `stage.js` | 120 KB | `tests/test_stage_static.py` (S00) |
-| `stage.css` | 30 KB | `tests/test_stage_static.py` (S00) |
+| Stage assets (`stage/` plus `data/stage.json` and `data/stage_script.json`) | 420 KB (was 350 KB; see the Decisions log, 2026-12-19) | `tests/test_site_offline.py` (S00) |
+| `stage.js` | 200 KB (was 120 KB) | `tests/test_stage_static.py` (S00) |
+| `stage.css` | 45 KB (was 30 KB) | `tests/test_stage_static.py` (S00) |
 | `data/stage.json` | 150 KB | `tests/test_stage_static.py` (S00) |
 | `stage-loader.js` | 2.5 KB | `tests/test_stage_static.py` (S00) |
 | Any extra core CSS or markup for the stage | at most 12 KB in total | the core budget |
