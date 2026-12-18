@@ -455,9 +455,15 @@
     draw();
 
     if (refocus !== null) {
-      var wanted = actTabs.tabs.filter(function (tab) { return tab.getAttribute("data-id") === refocus; })[0];
+      var pickedId = refocus;
+      var wanted = actTabs.tabs.filter(function (tab) { return tab.getAttribute("data-id") === pickedId; })[0];
+      var picked = actList.filter(function (item) { return item.id === pickedId; })[0];
       refocus = null;
       if (wanted) { wanted.focus(); }
+      // The act change is spoken once, by the controls that replace the old ones (S82).
+      if (picked && typeof words.act_n === "string" && typeof ctx.speak === "function") {
+        ctx.speak(fill(words.act_n, { n: picked.number, title: picked.title }));
+      }
     }
 
     function destroy() {

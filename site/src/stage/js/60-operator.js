@@ -143,6 +143,7 @@
     var pauseRow = make("label", "stg-op-pause");
     var pauseBox = make("input", "stg-op-pause-box");
     pauseBox.setAttribute("type", "checkbox");
+    pauseBox.setAttribute("aria-label", WORDS.pause);
     pauseBox.checked = readPause();
     var pauseText = make("span", "stg-op-pause-text", WORDS.pause);
     pauseRow.append(pauseBox, pauseText);
@@ -230,6 +231,7 @@
         if (!ctx.reducedMotion) { card.classList.add("stg-desk-in"); }
       }
       if (rising && typeof ctx.showPane === "function") { ctx.showPane("operator"); }
+      if (rising && typeof ctx.speak === "function") { ctx.speak(word(text.promote_hint, WORDS.hint)); } // spoken once, when the wait begins
       if (arrived && typeof promote.focus === "function") { promote.focus(); }
       if (!pauseBox.checked && pending !== wait.beat.id) {
         pending = wait.beat.id;

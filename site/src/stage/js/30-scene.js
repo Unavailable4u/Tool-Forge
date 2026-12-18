@@ -209,6 +209,9 @@
         var root = accept(new window.DOMParser().parseFromString(text, "image/svg+xml"));
         svg = (container.ownerDocument || document).importNode(root, true);
         container.appendChild(svg);
+        // The whole scene is one image for assistive technology (S82); the gate strip and the panes carry the detail.
+        svg.setAttribute("role", "img");
+        svg.setAttribute("aria-labelledby", "stg-title stg-desc");
         ctx.sceneSvg = svg;
         found = register(svg);
         return svg;

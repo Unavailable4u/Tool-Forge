@@ -13,6 +13,7 @@
   var FALLBACK_TEXT = "The animated stage did not load, so it is not shown. The written guided tour tells the same story.";
   var FALLBACK_LINK = "Go to the guided tour";
   var PAUSED_BY = { hidden: "Paused (tab hidden)", offscreen: "Paused (scrolled out of view)" };
+  var ENDED = "Ended"; // the status line shows it, and the live region says it once when the act ends (S82)
 
   // The order of the table in contracts 4b: [container id, module name]. The scene comes first and is awaited, so that
   // `ctx.sceneSvg` is set before `packets` and `attack` mount.
@@ -239,7 +240,7 @@
   function wording(s) {
     var state = s.previous;
     if (state && state.phase === "ended") {
-      return "Ended";
+      return ENDED;
     }
     if (state && state.operator && state.operator.waiting) {
       return "Waiting for the operator";
@@ -261,6 +262,48 @@
     }
   }
 
+  // ---- the picture's description (S82) -----------------------------------------------------------------
+  // The scene is one image for assistive technology. Its description is the text of the current beat and its title says which beat it is.
+  // A node is written only when its text changed, so a tick that changes nothing touches nothing.
+
+  function describe(s, state) {
+    var svg = s.ctx.sceneSvg;
+    if (!svg || typeof svg.querySelector !== "function" || !state) {
+      return;
+    }
+    if (!s.described) {
+      s.described = true;
+      quietly(function () {
+        s.titleNode = svg.querySelector("#stg-title");
+        s.descNode = svg.querySelector("#stg-desc");
+        s.baseTitle = s.titleNode ? String(s.titleNode.textContent) : "";
+      });
+    }
+    var ns = window.ToolForgeStage;
+    quietly(function () {
+      if (!s.descNode || !ns.narration || typeof ns.narration.textFor !== "function") {
+        return;
+      }
+      var text = ns.narration.textFor(s.ctx, state, s.ctx.mode);
+      if (typeof text === "string" && text !== "" && s.descNode.textContent !== text) {
+        s.descNode.textContent = text;
+      }
+    });
+    quietly(function () {
+      if (!s.titleNode) {
+        return;
+      }
+      var controls = isObject(s.ctx.script.ui) && isObject(s.ctx.script.ui.controls) ? s.ctx.script.ui.controls : {};
+      var title = s.baseTitle;
+      if (typeof controls.beat_of === "string" && typeof state.beat_index === "number" && state.beat_index >= 0) {
+        title += ". " + controls.beat_of.split("{i}").join(String(state.beat_index + 1)).split("{n}").join(String(s.timeline.beats.length));
+      }
+      if (s.titleNode.textContent !== title) {
+        s.titleNode.textContent = title;
+      }
+    });
+  }
+
   // ---- build: one stage, from loaded data -----------------------------------------------------------------
 
   function build(config, data, root) {
@@ -270,6 +313,7 @@
     var mode = readMode();
     var reduced = prefersReducedMotion();
     var session = null;
+    var lastSpoken = null; // the live region says nothing twice in a row: a repeat of the last text is ignored, the newest text wins
     var handle = {
       context: function () {
         return session ? session.ctx : null;
@@ -304,6 +348,9 @@
         } catch (error) {
           part.disabled = true;
         }
+      });
+      quietly(function () {
+        describe(s, state);
       });
     }
 
@@ -403,8 +450,10 @@
         codeTool: null,
         speak: function (text) {
           var region = alive() ? find("stg-live") : null;
-          if (region) {
-            region.textContent = typeof text === "string" ? text : "";
+          var said = typeof text === "string" ? text : "";
+          if (region && said !== lastSpoken) {
+            lastSpoken = said;
+            region.textContent = said;
           }
         },
         setMode: function (value) {
@@ -507,6 +556,11 @@
       s.clock.on("pause", function (event) {
         s.pausedBy = event && typeof event.reason === "string" ? event.reason : "pause";
         writeStatus(s);
+      });
+      s.clock.on("end", function () {
+        if (session === s && !s.closed) {
+          s.ctx.speak(ENDED);
+        }
       });
     }
 

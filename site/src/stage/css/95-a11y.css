@@ -1,0 +1,78 @@
+/* The stage's accessibility styles (S82): the smallest size of a target, the focus ring, the reading order on a phone and the forced-colours mode. Proven by tests/test_stage_a11y.py. */
+#stage button,
+#stage input,
+#stage summary,
+#stage [role="tab"] {
+  min-block-size: 24px;
+  min-inline-size: 24px;
+}
+
+#stg-controls .stg-back,
+#stg-controls .stg-play,
+#stg-controls .stg-next,
+#stg-controls .stg-restart {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
+
+#stage :focus-visible {
+  outline: 2px solid var(--stg-ink);
+  outline-offset: 2px;
+}
+
+@media (max-width: 759px) {
+  #stg-controls {
+    order: 4;
+  }
+}
+
+@media (forced-colors: active) {
+  #stage :focus-visible {
+    outline: 2px solid Highlight;
+  }
+
+  #stage .is-working:not(g) {
+    outline: 3px dashed Highlight;
+  }
+
+  #stage .is-passed:not(g) {
+    outline: 2px solid CanvasText;
+  }
+
+  #stage .is-failed:not(g) {
+    outline: 4px double CanvasText;
+  }
+
+  #stage .is-skipped:not(g) {
+    outline: 2px dotted GrayText;
+    background-image: none;
+  }
+
+  #stg-scene .is-working > .stg-outline,
+  #stg-scene .stg-outline.is-working {
+    stroke: Highlight;
+    stroke-width: 3;
+    stroke-dasharray: 6 4;
+  }
+
+  #stg-scene .is-passed > .stg-outline,
+  #stg-scene .stg-outline.is-passed {
+    stroke: CanvasText;
+    stroke-width: 3;
+    stroke-dasharray: none;
+  }
+
+  #stg-scene .is-failed > .stg-outline,
+  #stg-scene .stg-outline.is-failed {
+    stroke: CanvasText;
+    stroke-width: 5;
+    stroke-dasharray: none;
+  }
+
+  #stg-scene .is-skipped > .stg-outline,
+  #stg-scene .stg-outline.is-skipped {
+    stroke: GrayText;
+    stroke-width: 3;
+    stroke-dasharray: 1 4;
+  }
+}
