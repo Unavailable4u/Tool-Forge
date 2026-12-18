@@ -1,0 +1,142 @@
+/* The Stage's tamper lab (S50b). Tokens only; a broken block also has a cross and the word, never colour alone. The flash order
+   (left to right, 80 ms apart) comes from the block's place in the list, through the delay that 90-motion.css reads. Proven by
+   tests/test_stage_tamper.py. */
+
+#stg-pane-tamper .stg-tamper {
+  padding: var(--stg-gap);
+}
+
+#stg-pane-tamper .stg-tamper-title {
+  margin: 0 0 0.25rem;
+  font: 600 0.95rem/1.4 var(--sans);
+}
+
+#stg-pane-tamper .stg-tamper-note {
+  margin: 0 0 var(--stg-gap);
+  padding: 0.4rem 0.6rem;
+  border-left: 3px solid var(--stg-indigo);
+  color: var(--stg-ink);
+  font: 400 0.85rem/1.5 var(--serif);
+}
+
+#stg-pane-tamper .stg-tamper-note p {
+  margin: 0 0 0.25rem;
+}
+
+#stg-pane-tamper .stg-tamper-status {
+  margin: 0 0 var(--stg-gap);
+  font: 600 0.85rem/1.4 var(--sans);
+}
+
+#stg-pane-tamper .stg-tamper-empty {
+  margin: 0;
+  color: var(--stg-dim);
+  font: 400 0.85rem/1.5 var(--serif);
+}
+
+#stg-pane-tamper .stg-tamper-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0 0 var(--stg-gap);
+  padding: 0;
+  list-style: none;
+}
+
+#stg-pane-tamper .stg-tamper-block {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--stg-line);
+  border-radius: var(--stg-radius);
+  background: var(--stg-surface);
+}
+
+#stg-pane-tamper .stg-tamper-head {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  font: 600 0.8rem/1.4 var(--sans);
+}
+
+#stg-pane-tamper .stg-tamper-n {
+  color: var(--stg-dim);
+}
+
+#stg-pane-tamper .stg-tamper-block.is-passed .stg-tamper-glyph,
+#stg-pane-tamper .stg-tamper-block.is-passed .stg-tamper-word {
+  color: var(--stg-pass);
+}
+
+#stg-pane-tamper .stg-tamper-block.is-failed .stg-tamper-glyph,
+#stg-pane-tamper .stg-tamper-block.is-failed .stg-tamper-word {
+  color: var(--stg-fail);
+}
+
+#stg-pane-tamper .stg-tamper-text {
+  margin: 0.2rem 0;
+  overflow-wrap: anywhere;
+  font: 400 0.82rem/1.4 var(--mono);
+}
+
+#stg-pane-tamper .stg-tamper-hashline {
+  margin: 0 0 0.3rem;
+  color: var(--stg-dim);
+  font: 400 0.78rem/1.4 var(--mono);
+}
+
+#stg-pane-tamper .stg-tamper-editbtn,
+#stg-pane-tamper .stg-tamper-reset {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--stg-line);
+  border-radius: var(--stg-radius);
+  background: transparent;
+  color: var(--stg-ink);
+  font: 600 0.8rem/1.4 var(--sans);
+  cursor: pointer;
+}
+
+#stg-pane-tamper .stg-tamper-edit {
+  margin-top: 0.4rem;
+}
+
+#stg-pane-tamper .stg-tamper-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--stg-line);
+  border-radius: var(--stg-radius);
+  background: var(--stg-surface);
+  color: var(--stg-ink);
+  font: 400 0.82rem/1.4 var(--mono);
+}
+
+#stg-pane-tamper .stg-tamper-block:nth-child(1) {
+  --stg-i: 0;
+}
+
+#stg-pane-tamper .stg-tamper-block:nth-child(2) {
+  --stg-i: 1;
+}
+
+#stg-pane-tamper .stg-tamper-block:nth-child(3) {
+  --stg-i: 2;
+}
+
+#stg-pane-tamper .stg-tamper-block:nth-child(4) {
+  --stg-i: 3;
+}
+
+#stg-pane-tamper .stg-tamper-block:nth-child(5) {
+  --stg-i: 4;
+}
+
+#stg-pane-tamper .stg-tamper-block:nth-child(6) {
+  --stg-i: 5;
+}
+
+#stg-pane-tamper .stg-tamper-block:nth-child(7) {
+  --stg-i: 6;
+}
+
+#stg-pane-tamper .stg-tamper-block:nth-child(8) {
+  --stg-i: 7;
+}
