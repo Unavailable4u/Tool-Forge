@@ -131,7 +131,7 @@ def core_size(dist: Path) -> int:
 
 
 def stage_size(dist: Path) -> int:
-    """Bytes of the Stage's own files: `stage/` plus `data/stage*.json` (420 KB budget)."""
+    """Bytes of the Stage's own files: `stage/` plus `data/stage*.json` (800 KB budget)."""
     return sum(
         p.stat().st_size for p in dist.rglob("*") if p.is_file() and _in_stage(p.relative_to(dist).as_posix())
     )

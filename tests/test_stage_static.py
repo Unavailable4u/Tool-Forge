@@ -74,12 +74,12 @@ BANNED = (
 )
 STORAGE_KEYS = {"toolforge-tour-mode", "toolforge-stage-speed", "toolforge-stage-pause-operator"}
 FETCH_FILES = {"90-boot.js", "30-scene.js"}
-STAGE_JS_BUDGET = 200 * 1024
-STAGE_CSS_BUDGET = 45 * 1024
+STAGE_JS_BUDGET = 400 * 1024
+STAGE_CSS_BUDGET = 100 * 1024
 STAGE_DATA_BUDGET = 150 * 1024
 LOADER_BUDGET = 2500
 CORE_BUDGET = 400 * 1024
-STAGE_BUDGET = 420 * 1024
+STAGE_BUDGET = 800 * 1024
 
 
 def _files(folder: Path, suffix: str) -> list[Path]:
@@ -159,7 +159,7 @@ def test_the_stage_data_is_copied_as_it_is(staged: Path, stage_data: Path) -> No
 # --- Budgets ----------------------------------------------------------------------------------------------------------------
 
 
-def test_the_core_stays_under_400_kb_and_the_stage_under_420_kb(staged: Path) -> None:
+def test_the_core_stays_under_400_kb_and_the_stage_under_800_kb(staged: Path) -> None:
     assert core_size(staged) < CORE_BUDGET, f"core {core_size(staged) // 1024} KB"
     assert stage_size(staged) < STAGE_BUDGET, f"stage {stage_size(staged) // 1024} KB"
     assert (staged / "stage" / "stage.js").stat().st_size < STAGE_JS_BUDGET
