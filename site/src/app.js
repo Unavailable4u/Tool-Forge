@@ -120,10 +120,38 @@
     });
   }
 
+  // The cards of the sections below the hero fade in as they scroll into view. Only an element marked here with `reveal` is ever hidden
+  // (styles.css, and only with motion allowed), so without the observer nothing is marked and nothing is hidden.
+  function setupReveal() {
+    if (!("IntersectionObserver" in window)) {
+      return;
+    }
+    var items = document.querySelectorAll("section.section .card, section.section .gate, section.section .feature");
+    if (!items.length) {
+      return;
+    }
+    var observer = new IntersectionObserver(
+      function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.15) {
+            entry.target.classList.add("is-in");
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.15 }
+    );
+    Array.prototype.forEach.call(items, function (item) {
+      item.classList.add("reveal");
+      observer.observe(item);
+    });
+  }
+
   function start() {
     setupTheme();
     setupMenu();
     setupCopy();
+    setupReveal();
   }
 
   if (document.readyState === "loading") {
