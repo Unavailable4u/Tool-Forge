@@ -1,0 +1,129 @@
+/* The Stage's attack act (S62): the REJECTED stamp on the scene and the attempts tally. Tokens only; the stamp says its word, its gate and
+   its tool, and the current attempt has a heavier outline and `aria-current`, so nothing rests on colour (R7). The stamp drops in over
+   300 ms with transform and opacity, in a no-preference block only; 90-motion.css stops every animation under reduced motion. The
+   retry arrow between chips is a pseudo-element, no SVG. Proven by tests/test_stage_attack.py. */
+
+@keyframes stg-stamp-drop {
+  from {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+#stg-scene .stg-stamp-card {
+  color: var(--stg-fail);
+}
+
+#stg-scene .stg-stamp-frame {
+  fill: var(--stg-surface);
+  fill-opacity: 0.92;
+  stroke: currentColor;
+  stroke-width: 4;
+}
+
+#stg-scene .stg-stamp-word,
+#stg-scene .stg-stamp-gate,
+#stg-scene .stg-stamp-tool {
+  fill: currentColor;
+  font-family: var(--mono);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #stg-scene .stg-stamp-drop {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: stg-stamp-drop 300ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+
+#stg-scene .stg-attack-tally {
+  box-sizing: border-box;
+  margin-top: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--stg-line);
+  border-radius: var(--stg-radius);
+  background: var(--stg-surface);
+  color: var(--stg-ink);
+}
+
+#stg-scene .stg-attack-tally[hidden] {
+  display: none;
+}
+
+#stg-scene .stg-attack-title {
+  margin: 0 0 0.25rem;
+  color: var(--stg-dim);
+  font: 600 0.75rem/1.4 var(--sans);
+}
+
+#stg-scene .stg-attack-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#stg-scene .stg-attempt {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.5rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--stg-line);
+  border-radius: var(--stg-radius);
+  font: 400 0.8rem/1.4 var(--sans);
+}
+
+#stg-scene .stg-attempt + .stg-attempt::before {
+  position: absolute;
+  top: 50%;
+  left: -1.1rem;
+  color: var(--stg-dim);
+  content: "\2192";
+  transform: translateY(-50%);
+}
+
+#stg-scene .stg-attempt-current {
+  border-width: 3px;
+  font-weight: 600;
+}
+
+#stg-scene .stg-attempt-n {
+  color: var(--stg-dim);
+}
+
+#stg-scene .stg-attempt-tool {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+
+#stg-scene .stg-attempt-rejected .stg-attempt-result {
+  color: var(--stg-fail);
+}
+
+#stg-scene .stg-attempt-accepted .stg-attempt-result {
+  color: var(--stg-pass);
+}
+
+#stg-scene .stg-attempt-pending .stg-attempt-result {
+  color: var(--stg-dim);
+}
+
+@media (max-width: 759px) {
+  /* the scene is a fixed-height sticky box here, so the tally sits over its bottom edge instead of pushing past it */
+  #stg-scene .stg-attack-tally {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    max-height: 40%;
+    margin-top: 0;
+    overflow-y: auto;
+  }
+}
