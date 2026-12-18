@@ -1,10 +1,18 @@
-/* The Stage's Blast Radius picture (S61a). Tokens only; every state also has a word or a shape (a reached decoy has a line and a
-   burst, not just a colour). The wave and the burst use the keyframes in 90-motion.css through the classes `stg-wave` and
-   `stg-burst`, which the script leaves off under reduced motion. Proven by tests/test_stage_blast.py. */
+/* The Stage's Blast Radius picture (S61a) and its dimension cards (S61b). Tokens only; every state also has a word or a shape (a
+   reached decoy has a line and a burst, a verdict has a glyph, a figure that was not measured is hatched and says so, not just a
+   colour). The wave and the burst use the keyframes in 90-motion.css through the classes `stg-wave` and `stg-burst`, which the script
+   leaves off under reduced motion. The hatch and the dimming of the cards are the `is-skipped` and `is-dim` classes of 10-layout.css.
+   The counts change the text only. Proven by tests/test_stage_blast.py. */
 
 #stg-pane-blast .stg-blast {
   box-sizing: border-box;
+  max-height: 100%;
   padding: var(--stg-gap);
+  overflow-y: auto;
+}
+
+#stg-pane-blast [hidden] {
+  display: none;
 }
 
 #stg-pane-blast .stg-blast-svg {
@@ -107,4 +115,109 @@
 #stg-pane-blast .stg-blast-line {
   margin: 0 0 0.25rem;
   font: 600 0.85rem/1.4 var(--mono);
+}
+
+/* ---- the cards (S61b) ---- */
+
+#stg-pane-blast .stg-blast-cards {
+  margin-top: var(--stg-gap);
+}
+
+#stg-pane-blast .stg-blast-entry {
+  margin: 0 0 var(--stg-gap);
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--stg-line);
+  border-radius: var(--stg-radius);
+  background: var(--stg-surface);
+  color: var(--stg-ink);
+}
+
+#stg-pane-blast .stg-blast-entry.is-live {
+  border-color: var(--stg-indigo);
+  border-left-width: 4px;
+}
+
+#stg-pane-blast .stg-blast-entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 0 0.25rem;
+}
+
+#stg-pane-blast .stg-blast-tool-name {
+  margin: 0;
+  font: 600 0.85rem/1.4 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+#stg-pane-blast .stg-blast-when {
+  margin: 0;
+  color: var(--stg-dim);
+  font: 600 0.75rem/1.4 var(--sans);
+}
+
+#stg-pane-blast .stg-blast-source {
+  margin: 0 0 0.25rem;
+  color: var(--stg-dim);
+  font: 400 0.8rem/1.5 var(--serif);
+}
+
+#stg-pane-blast .stg-blast-verdict {
+  display: flex;
+  gap: 0.4rem;
+  align-items: baseline;
+  margin: 0 0 0.25rem;
+  font: 600 0.9rem/1.4 var(--sans);
+}
+
+#stg-pane-blast .stg-blast-verdict.is-caught {
+  color: var(--stg-fail);
+}
+
+#stg-pane-blast .stg-blast-verdict.is-clean {
+  color: var(--stg-pass);
+}
+
+#stg-pane-blast .stg-blast-verdict.is-pending {
+  color: var(--stg-dim);
+}
+
+#stg-pane-blast .stg-blast-glyph {
+  font-weight: 700;
+}
+
+#stg-pane-blast .stg-blast-evidence {
+  margin: 0 0 0.5rem;
+  color: var(--stg-dim);
+  font: 400 0.8rem/1.5 var(--serif);
+}
+
+#stg-pane-blast .stg-blast-card-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#stg-pane-blast .stg-blast-card {
+  box-sizing: border-box;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--stg-line);
+  border-radius: var(--stg-radius);
+  background: var(--stg-surface);
+}
+
+#stg-pane-blast .stg-blast-card-name {
+  margin: 0 0 0.25rem;
+  font: 600 0.8rem/1.4 var(--sans);
+}
+
+#stg-pane-blast .stg-blast-fact {
+  margin: 0 0 0.15rem;
+  font: 400 0.78rem/1.4 var(--mono);
+  overflow-wrap: anywhere;
 }
