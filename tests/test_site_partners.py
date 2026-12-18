@@ -27,9 +27,9 @@ def section(html: str, ident: str) -> str:
     return re.search(rf'<section id="{ident}".*?</section>', html, re.S)[0]
 
 
-def test_the_partners_come_straight_after_the_hero_and_the_tour_follows(plain: str) -> None:
+def test_the_partners_come_after_the_hero_and_the_stage_and_the_tour_follows(plain: str) -> None:
     order = re.findall(r'<section id="(\w+)"', plain)
-    assert order[:5] == ["top", "partners", "tour", "gates", "oversight"]
+    assert order[:6] == ["top", "stage", "partners", "tour", "gates", "oversight"]
 
 
 def test_the_hero_names_the_three_partners_and_leads_to_them(plain: str) -> None:
@@ -113,13 +113,22 @@ def test_the_oversight_section_keeps_the_four_promises_of_the_readme(plain: str)
         assert word in block
 
 
-def test_the_menu_leads_with_the_partners(plain: str, beside: str) -> None:
+def test_the_menu_leads_with_watch_then_the_partners(plain: str, beside: str) -> None:
     def menu(html: str) -> list[str]:
         nav = re.search(r'<nav id="site-nav".*?</nav>', html, re.S)[0]
         return re.findall(r'<a href="([^"]+)"', nav)
 
-    assert menu(plain) == ["#partners", "#tour", "#idea", "#oversight", "#proof", "#quickstart"]
-    assert menu(beside) == ["#partners", "#tour", "dashboard", "#idea", "#oversight", "#proof", "#quickstart"]
+    assert menu(plain) == ["#stage", "#partners", "#tour", "#idea", "#oversight", "#proof", "#quickstart"]
+    assert menu(beside) == [
+        "#stage",
+        "#partners",
+        "#tour",
+        "dashboard",
+        "#idea",
+        "#oversight",
+        "#proof",
+        "#quickstart",
+    ]
 
 
 def test_dashboard_links_exist_only_beside_a_dashboard(plain: str, beside: str) -> None:

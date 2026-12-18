@@ -89,13 +89,13 @@ def build_dist(
     results: dict[str, Any] | None = None,
     name: str = "dist",
     release: bool = False,
-    with_stage: bool = False,
+    with_stage: bool = True,
     stage_data: Path | None = None,
     site: Path | None = None,
 ) -> Path:
     """Build the real site into `tmp_path/name`. Without `results` the committed snapshot is used.
 
-    `with_stage` adds the Stage (`stage_data` defaults to `site/data/stage.json`); `site` builds from a copy of `site/`.
+    `with_stage` (on by default) builds the Stage (`stage_data` defaults to `site/data/stage.json`); `site` builds from a copy of `site/`.
     """
     results_path = None
     if results is not None:

@@ -104,7 +104,7 @@ def stage_data(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture(scope="module")
 def plain(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    return build_dist(tmp_path_factory.mktemp("plain"))
+    return build_dist(tmp_path_factory.mktemp("plain"), with_stage=False)
 
 
 @pytest.fixture(scope="module")
@@ -116,7 +116,7 @@ def staged(tmp_path_factory: pytest.TempPathFactory, stage_data: Path) -> Path:
 
 
 def test_the_default_build_is_byte_identical(tmp_path: Path, plain: Path) -> None:
-    """The build without the stage equals a build of a copy of `site/` that has no stage placeholders and no stage files."""
+    """A build without the stage equals a build of a copy of `site/` that has no stage placeholders and no stage files."""
     clone = tmp_path / "site-copy"
     shutil.copytree(SITE, clone, ignore=shutil.ignore_patterns("dist", "__pycache__"))
     index = clone / "src" / "index.html"
@@ -131,7 +131,7 @@ def test_the_default_build_is_byte_identical(tmp_path: Path, plain: Path) -> Non
     shutil.rmtree(clone / "src" / "stage")
     for leftover in (clone / "src" / "stage_script.json", clone / "data" / "stage.json"):
         leftover.unlink(missing_ok=True)
-    reference = build_dist(tmp_path, name="reference", site=clone)
+    reference = build_dist(tmp_path, name="reference", site=clone, with_stage=False)
     assert _tree(plain) == _tree(reference)
 
 

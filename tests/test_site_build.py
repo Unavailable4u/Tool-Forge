@@ -126,6 +126,8 @@ def test_the_build_writes_the_expected_files_and_leaves_no_placeholder(tmp_path:
         "data/evidence.json",
         "data/glossary.json",
         "data/results.json",
+        "data/stage.json",
+        "data/stage_script.json",
         "data/tour.json",
         "data/tour_captions.json",
         "fonts/LICENSE-archivo.txt",
@@ -136,12 +138,21 @@ def test_the_build_writes_the_expected_files_and_leaves_no_placeholder(tmp_path:
         "fonts/plex-mono-600.woff2",
         "fonts/source-serif.woff2",
         "index.html",
+        "stage-loader.js",
+        "stage/scene.svg",
+        "stage/stage.css",
+        "stage/stage.js",
         "styles.css",
         "tour.css",
         "tour.js",
     ]
     for path in dist.rglob("*"):
-        if path.is_file() and path.suffix != ".woff2":  # the typefaces are binary
+        # the typefaces are binary; the Stage's data may hold `{{` inside the code of a tool (tests/test_stage_data_drift.py checks the rest)
+        if (
+            path.is_file()
+            and path.suffix != ".woff2"
+            and path.relative_to(dist).as_posix() != "data/stage.json"
+        ):
             assert "{{" not in path.read_text(encoding="utf-8"), path
 
 

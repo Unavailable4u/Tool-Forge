@@ -3,7 +3,7 @@
     python scripts/build_site.py                 # a local preview build
     python scripts/build_site.py --release       # what the Pages workflow runs: refuses a placeholder repository address
     python scripts/build_site.py --repo-url https://github.com/OWNER/NAME --dist /tmp/site
-    python scripts/build_site.py --with-stage    # also build the lazily loaded Stage section (docs/SITE.md); off by default
+    python scripts/build_site.py --no-stage      # the page without the lazily loaded Stage section (docs/SITE.md); the Stage is on by default
 
 No Node and no bundler. The page skeleton (`site/src/index.html`) holds `{{placeholders}}`; each is filled from the one place that already
 knows the answer, so the site never hand-copies a list that the code owns:
@@ -1004,7 +1004,7 @@ class BuildInfo:
     warnings: list[str]
 
 
-# --- The Stage (built only with --with-stage) ---------------------------------------------------------------------------------
+# --- The Stage (built unless --no-stage) ---------------------------------------------------------------------------------
 
 # The one built file that may hold `{{`: the data file carries tool code, and the builder (not this script) guards what it holds.
 STAGE_DATA_FILE = "data/stage.json"
@@ -1020,7 +1020,7 @@ def write_stage(src: Path, dist: Path, stage_data: Path, warnings: list[str]) ->
     """
     loader = src / "stage-loader.js"
     if not loader.is_file():
-        raise SiteError(f"--with-stage needs {loader}")
+        raise SiteError(f"the Stage build needs {loader}")
     out = dist / "stage"
     out.mkdir()
     for kind in ("css", "js"):
@@ -1052,7 +1052,7 @@ def build(
     environ: Mapping[str, str] | None = None,
     git_remote: Callable[[], str | None] = _git_origin,
     social: bool = True,
-    with_stage: bool = False,
+    with_stage: bool = True,
     stage_data: Path | None = None,
 ) -> BuildInfo:
     environ = os.environ if environ is None else environ
@@ -1075,8 +1075,8 @@ def build(
     stage_json = stage_data or site / STAGE_DATA_FILE
     if with_stage and not stage_json.is_file():
         raise SiteError(
-            f"--with-stage needs the Stage data file {stage_json}; pass --stage-data FILE, or make the file with "
-            "`python scripts/build_stage_data.py` (the site build only copies it and never makes it)"
+            f"the Stage build needs the Stage data file {stage_json}; pass --stage-data FILE, make the file with "
+            "`python scripts/build_stage_data.py` (the site build only copies it and never makes it), or build without the Stage with --no-stage"
         )
 
     results = read_results(results_path or site / "data" / "results.json")
@@ -1107,7 +1107,12 @@ def build(
         "dashboard_cta": f'<a class="btn btn-primary" href="{esc(dashboard_url)}">Open the live dashboard</a>\n        '
         if dashboard_url
         else "",
-        "tour_primary": "" if dashboard_url else " btn-primary",
+        # The Stage button takes the primary look when there is no dashboard button; the tour link keeps it only when neither exists.
+        "stage_cta": f'<a class="btn{"" if dashboard_url else " btn-primary"}" href="#stage">Watch an agent work</a>\n        '
+        if with_stage
+        else "",
+        "stage_nav": '<li><a href="#stage">Watch</a></li>\n        ' if with_stage else "",
+        "tour_primary": "" if dashboard_url or with_stage else " btn-primary",
         # The same rule for the menu entry and for the link under the Sandcovery card: both exist only beside a dashboard.
         "dashboard_nav": f'<li><a href="{esc(dashboard_url)}">Dashboard</a></li>\n        '
         if dashboard_url
@@ -1133,7 +1138,7 @@ def build(
     if with_stage:
         shell = src / "partials" / "stage.html"
         if not shell.is_file():
-            raise SiteError(f"--with-stage needs {shell}")
+            raise SiteError(f"the Stage build needs {shell}")
         values["stage_section"] = expand(shell.read_text(encoding="utf-8"), ctx)
         values["stage_script"] = '<script src="stage-loader.js" defer></script>'
     (dist / "index.html").write_text(
@@ -1189,16 +1194,22 @@ def main(argv: list[str] | None = None) -> int:
         default="",
         help="add an 'Open the live dashboard' button that links here (`dashboard` when python -m toolforge.showcase serves the site)",
     )
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--no-stage",
+        action="store_true",
+        help="build the page without the Stage section and its lazily loaded files (docs/SITE.md); the Stage is built by default",
+    )
+    mode.add_argument(
         "--with-stage",
         action="store_true",
-        help="also build the Stage section and its lazily loaded files (docs/SITE.md); off by default",
+        help="accepted and changes nothing: the Stage is built by default (kept for old commands)",
     )
     parser.add_argument(
         "--stage-data",
         type=Path,
         default=None,
-        help="the Stage data file to copy (default: site/data/stage.json); used only with --with-stage",
+        help="the Stage data file to copy (default: site/data/stage.json); not used with --no-stage",
     )
     args = parser.parse_args(argv)
     try:
@@ -1207,7 +1218,7 @@ def main(argv: list[str] | None = None) -> int:
             repo_url=args.repo_url,
             dashboard_url=args.dashboard_url,
             release=args.release,
-            with_stage=args.with_stage,
+            with_stage=not args.no_stage,
             stage_data=args.stage_data,
         )
     except SiteError as exc:
