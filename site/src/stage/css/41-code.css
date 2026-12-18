@@ -1,0 +1,170 @@
+/* The Stage's code pane and result card (S40b). Tokens only; line numbers come from a counter, so they are not copied.
+   Proven by tests/test_stage_code.py. */
+
+#stg-pane-code .stg-code {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--stg-pane-h);
+  padding: var(--stg-gap);
+}
+
+#stg-pane-code .stg-code-hint {
+  margin: 0;
+  color: var(--stg-dim);
+  font: 400 0.9rem/1.5 var(--serif);
+}
+
+#stg-pane-code .stg-code-view {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#stg-pane-code .stg-code-view[hidden],
+#stg-pane-code .stg-code-hint[hidden] {
+  display: none;
+}
+
+#stg-pane-code .stg-code-head {
+  flex: 0 0 auto;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--stg-line);
+}
+
+#stg-pane-code .stg-code-title {
+  margin: 0 0 0.35rem;
+  overflow-wrap: anywhere;
+  font: 600 0.9rem/1.4 var(--mono);
+}
+
+#stg-pane-code .stg-code-manifest {
+  border-collapse: collapse;
+  font: 400 0.8rem/1.4 var(--mono);
+}
+
+#stg-pane-code .stg-code-manifest th {
+  padding: 0.05rem 0.8rem 0.05rem 0;
+  color: var(--stg-dim);
+  font-weight: 400;
+  text-align: left;
+}
+
+#stg-pane-code .stg-code-manifest td {
+  overflow-wrap: anywhere;
+}
+
+#stg-pane-code .stg-code-notice {
+  margin: 0.4rem 0 0;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--stg-warn);
+  border-radius: var(--stg-radius);
+  font: 600 0.82rem/1.4 var(--sans);
+}
+
+#stg-pane-code .stg-code-notice[hidden] {
+  display: none;
+}
+
+#stg-pane-code .stg-code-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  align-items: center;
+  margin-top: 0.5rem;
+}
+
+#stg-pane-code .stg-code-copy,
+#stg-pane-code .stg-code-more {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--stg-line);
+  border-radius: var(--stg-radius);
+  background: transparent;
+  color: var(--stg-ink);
+  font: 600 0.8rem/1.4 var(--sans);
+  cursor: pointer;
+}
+
+#stg-pane-code .stg-code-copy[hidden],
+#stg-pane-code .stg-code-more[hidden] {
+  display: none;
+}
+
+#stg-pane-code .stg-code-copy-note {
+  color: var(--stg-dim);
+  font: 400 0.8rem/1.4 var(--sans);
+}
+
+#stg-pane-code .stg-code-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 0.5rem;
+  overflow: auto;
+}
+
+#stg-pane-code .stg-code-pre {
+  margin: 0;
+  counter-reset: stg-line;
+  font: 400 0.8rem/1.5 var(--mono);
+  tab-size: 4;
+}
+
+#stg-pane-code .line {
+  display: block;
+  min-height: 1.5em;
+  padding-left: 3.2em;
+  text-indent: -3.2em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#stg-pane-code .line::before {
+  content: counter(stg-line);
+  counter-increment: stg-line;
+  display: inline-block;
+  width: 2.6em;
+  margin-right: 0.6em;
+  color: var(--stg-dim);
+  text-align: right;
+  text-indent: 0;
+  user-select: none;
+}
+
+/* The result card is drawn where the chat puts it, so these rules are not tied to the code pane. */
+.stg-result-card {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--stg-line);
+  border-radius: var(--stg-radius);
+  background: var(--stg-surface);
+}
+
+.stg-result-head,
+.stg-result-size,
+.stg-result-note {
+  margin: 0;
+}
+
+.stg-result-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.5rem;
+  align-items: baseline;
+  font: 600 0.85rem/1.4 var(--mono);
+}
+
+.stg-result-ok {
+  color: var(--stg-pass);
+}
+
+.stg-result-failed {
+  color: var(--stg-fail);
+}
+
+.stg-result-size {
+  font: 400 0.82rem/1.4 var(--mono);
+}
+
+.stg-result-note {
+  color: var(--stg-dim);
+  font: 400 0.78rem/1.4 var(--sans);
+}
