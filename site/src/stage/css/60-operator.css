@@ -1,0 +1,100 @@
+/* The Stage's operator desk (S60). Tokens only. The card slides in through `stg-desk-in` of 90-motion.css (500 ms, transform and
+   opacity), which the reduced-motion block turns off, so there the card just appears. Proven by tests/test_stage_operator.py. */
+
+#stg-pane-operator .stg-op {
+  padding: var(--stg-gap);
+}
+
+#stg-pane-operator .stg-op-title {
+  margin: 0 0 0.25rem;
+  font: 600 0.95rem/1.4 var(--sans);
+}
+
+#stg-pane-operator .stg-op-idle,
+#stg-pane-operator .stg-op-after {
+  margin: 0 0 var(--stg-gap);
+  color: var(--stg-dim);
+  font: 400 0.85rem/1.5 var(--serif);
+}
+
+#stg-pane-operator .stg-op-card {
+  margin: 0 0 var(--stg-gap);
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--stg-indigo);
+  border-left-width: 4px;
+  border-radius: var(--stg-radius);
+  background: var(--stg-surface);
+  color: var(--stg-ink);
+}
+
+#stg-pane-operator .stg-op-asks,
+#stg-pane-operator .stg-op-brief,
+#stg-pane-operator .stg-op-hint {
+  margin: 0 0 0.5rem;
+  font: 400 0.85rem/1.5 var(--serif);
+}
+
+#stg-pane-operator .stg-op-tool {
+  margin: 0 0 0.25rem;
+  font: 600 0.85rem/1.4 var(--mono);
+}
+
+#stg-pane-operator .stg-op-perms {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+  font: 400 0.8rem/1.5 var(--mono);
+}
+
+#stg-pane-operator .stg-op-reason-label {
+  margin: 0 0 0.25rem;
+  color: var(--stg-dim);
+  font: 600 0.75rem/1.4 var(--sans);
+}
+
+#stg-pane-operator .stg-op-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.5rem;
+}
+
+#stg-pane-operator .stg-op-chip {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--stg-line);
+  border-radius: var(--stg-radius);
+  background: transparent;
+  color: var(--stg-ink);
+  font: 400 0.8rem/1.4 var(--sans);
+  cursor: pointer;
+}
+
+#stg-pane-operator .stg-op-chip.is-chosen {
+  border-color: var(--stg-indigo);
+  box-shadow: inset 0 0 0 1px var(--stg-indigo);
+  font-weight: 600;
+}
+
+#stg-pane-operator .stg-op-promote {
+  padding: 0.45rem 1.1rem;
+  border: 1px solid var(--stg-accent);
+  border-radius: var(--stg-radius);
+  background: var(--stg-accent);
+  color: var(--stg-surface);
+  font: 600 0.9rem/1.4 var(--sans);
+  cursor: pointer;
+}
+
+#stg-pane-operator .stg-op-promote:focus-visible,
+#stg-pane-operator .stg-op-chip:focus-visible {
+  outline: 2px solid var(--stg-indigo);
+  outline-offset: 2px;
+}
+
+#stg-pane-operator .stg-op-pause {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  color: var(--stg-dim);
+  font: 400 0.8rem/1.4 var(--sans);
+}
