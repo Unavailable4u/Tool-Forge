@@ -1,0 +1,111 @@
+/* The Stage on a phone (S83): the scene on top and sticky, the transport docked at the bottom of the frame, no sideways page scroll at
+   320 and 360 px, and larger targets on a touch screen. Every rule sits in a phone or touch query. Tokens only. It loads after
+   95-a11y.css and never lowers a size that file sets. Proven by tests/test_stage_perf.py; real scrolling is S84's browser check. */
+
+@media (max-width: 759px) {
+  /* The site header is sticky and about this tall (min-height 4.4rem plus its rule, from styles.css); the scene sticks under it. */
+  #stage {
+    --stg-header-h: 4.75rem;
+  }
+
+  #stg-frame {
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 0.5rem;
+    overflow-wrap: anywhere;
+  }
+
+  #stg-frame > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* A browser that does not know `svh` ignores the second line and keeps the first. */
+  #stg-scene {
+    top: var(--stg-header-h);
+    height: 42vh;
+    height: 42svh;
+  }
+
+  #stg-scene > svg {
+    max-width: 100%;
+  }
+
+  #stg-pane-chat,
+  #stg-pane-notes,
+  #stg-pane-ledger,
+  #stg-pane-blast,
+  #stg-pane-code,
+  #stg-pane-operator,
+  #stg-pane-tamper,
+  #stg-pane-session,
+  #stg-pane-reuse {
+    min-height: 10rem;
+    max-height: min(var(--stg-pane-h), 70vh);
+    max-height: min(var(--stg-pane-h), 70svh);
+    overflow: auto;
+  }
+
+  /* The transport stays at the bottom of the frame while the frame is on screen; `fixed` would float over every other section. */
+  #stg-controls {
+    inset-block-end: 0;
+    padding-block-end: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--stg-line);
+  }
+
+  #stg-controls .stg-phone-tabs {
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
+  #stg-controls .stg-phone-tabs .stg-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 0.25rem;
+    text-align: center;
+  }
+
+  /* Long names such as sqlite_query@1.0.0 wrap instead of widening the page. */
+  #stg-pane-chat .stg-chat-tool,
+  #stg-pane-code .stg-code-title,
+  #stg-pane-ledger .stg-ledger-tool,
+  #stg-pane-blast .stg-blast-tool-name,
+  #stg-pane-tamper .stg-tamper-block,
+  #stg-pane-notes .stg-notes-text {
+    overflow-wrap: anywhere;
+  }
+
+  /* These two scroll sideways inside their own box and nowhere else. */
+  #stg-pane-session .stg-sess-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  #stg-pane-code .stg-code-body {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+}
+
+/* A touch screen has no hover: nothing waits for it, and the scrubber and buttons get more room. */
+@media (hover: none) {
+  #stg-controls .stg-scrub,
+  #stg-controls .stg-slider {
+    min-block-size: 56px;
+  }
+
+  #stg-controls .stg-btn {
+    min-block-size: 48px;
+    min-inline-size: 48px;
+  }
+
+  #stg-controls .stg-tick {
+    border-inline-start-width: 3px;
+  }
+
+  #stg-controls .stg-tick-stop {
+    border-inline-start-width: 5px;
+  }
+}

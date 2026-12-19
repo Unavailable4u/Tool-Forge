@@ -6,6 +6,8 @@
 (function () {
   "use strict";
 
+  var MAX_FRAMES = 12; // the strip never draws more than this many frames (the software act has 6)
+
   // Wording the script's `ui` has no key for yet is built in, as in 50-ledger.js. `not_measured`, `panes.session` and the wording of
   // `session.rewound` (`ctx.script.keys`) are read from `ctx.script` whenever they are there. S12 could move the rest into `ui`.
   var WORDS = {
@@ -180,6 +182,7 @@
       if (key === lastKey && drawn) { return; }
       lastKey = key;
       var frames = framesAt(ctx, index);
+      if (frames.length > MAX_FRAMES) { frames = frames.slice(frames.length - MAX_FRAMES); } // a runaway guard: the software act has 6
       hint.hidden = frames.length > 0;
       body.hidden = frames.length === 0;
       if (frames.length) { what.textContent = rewindSentence(ctx); }
