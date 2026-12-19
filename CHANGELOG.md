@@ -3,6 +3,17 @@
 All notable changes are listed here, newest first. The version is in `pyproject.toml` and `src/toolforge/__init__.py`, and
 `tests/test_release_drift.py` fails when either disagrees with the top entry. This file says what a user gets.
 
+### Unreleased
+
+* **Watch an agent work.** A new section replays one recorded run in four acts (forge, reuse, attack, software and games): the chat, the shop as a
+  picture, the seven gates, a ledger, the forged tool's code, a Blast Radius and a rewindable session. Playback stops where a person must
+  promote the tool, and you can play the operator. It is on by default; `python scripts/build_site.py --no-stage` builds the page without it.
+* The agent's replies are scripted and the section says so. The recording's skipped gate (G5) is shown as skipped, and what it did not measure
+  (files changed, CPU, memory) says "not measured". A tamper lab lets you edit an event and see a chain, built in your browser, break.
+* It loads only when you scroll near it or press its button, adds no cookie, asks only for the site's own files, works without storage and
+  with reduced motion, and has its own size budget. `docs/STAGE.md` says what it does and what it does not claim.
+* The Stage has 29 browser tests (Playwright) and tests for its parts, its data and its sizes.
+
 ## 0.2.0 - 2026-12-12
 
 The first release that can commit measurements. Nothing is committed yet: a figure is accepted only with the run that produced it.

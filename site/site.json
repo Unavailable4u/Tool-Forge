@@ -160,6 +160,12 @@
       "text": "Twelve steps that play the events of a recorded demo run, in plain or technical words. The tour says beside them how that recording was made.",
       "chip": "built",
       "doc": "docs/SITE.md"
+    },
+    {
+      "name": "Watch an agent work",
+      "text": "An animated replay of one recorded run, in four acts: a tool is forged, reused, a hostile one is stopped, and a stateful one is rewound. You can pause, scrub, change the speed and play the operator. The agent's replies are scripted, and what the recording did not measure says so.",
+      "chip": "built",
+      "doc": "docs/STAGE.md"
     }
   ]
 }

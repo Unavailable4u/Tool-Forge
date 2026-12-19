@@ -246,7 +246,9 @@ third_party/minilocker  pinned git submodule (external dependency, never copied)
 A static landing site is built from `site/` and published to GitHub Pages; it makes no network request and every number on it comes from a
 results file or says "Not measured yet". `python scripts/build_site.py` builds it into `site/dist`, and [docs/SITE.md](docs/SITE.md) covers
 previewing, editing the copy, refreshing the evidence and deploying. The page includes a twelve-step
-[guided tour](docs/SITE.md#tour) that plays the events of a recorded demo run. Release steps are in [docs/RELEASE.md](docs/RELEASE.md).
+[guided tour](docs/SITE.md#tour) that plays the events of a recorded demo run. The section **Watch an agent work** replays that run as an animated
+scene with scripted agent replies; it plays a recording and runs nothing, and [docs/STAGE.md](docs/STAGE.md) says what it shows and what it does not claim.
+Release steps are in [docs/RELEASE.md](docs/RELEASE.md).
 
 ## License
 

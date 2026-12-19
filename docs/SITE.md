@@ -8,7 +8,8 @@ network request, sets no cookie and runs no analytics.
 
 ```
 pip install -e .
-python scripts/build_site.py                      # a preview build into site/dist
+python scripts/build_site.py                      # a preview build into site/dist, with the Stage
+python scripts/build_site.py --no-stage           # the same page without the Stage (docs/STAGE.md)
 python -m http.server -d site/dist 8000           # then open http://localhost:8000 (not file://)
 python scripts/build_site.py --release            # what the workflow runs
 python scripts/build_site.py --dashboard-url dashboard   # for python -m toolforge.showcase: adds the dashboard button (docs/dashboard.md)
@@ -45,9 +46,10 @@ An unknown placeholder or partial stops the build. The output is deterministic: 
 
 ## Order of the page
 
-Hero, **Partners** (three cards and the pipeline), Tour, Gates, **Oversight** (Human+Tech Week), then the reference sections: problem, idea,
-architecture, capabilities, features, security, evidence, tools, quick start, limits, FAQ. The menu is Partners, Tour, Dashboard (only beside a
-dashboard), How it works, Oversight, Evidence, Quick start. `tests/test_site_html.py` pins the order and `tests/test_site_partners.py` checks the
+Hero, the **Stage** (Watch an agent work; left out by `--no-stage`), **Partners** (three cards and the pipeline), Tour, Gates, **Oversight**
+(Human+Tech Week), then the reference sections: problem, idea, architecture, capabilities, features, security, evidence, tools, quick start,
+limits, FAQ. The menu is Watch (with the Stage), Partners, Tour, Dashboard (only beside a dashboard), How it works, Oversight, Evidence, Quick
+start. `tests/test_site_html.py` pins the order and `tests/test_site_partners.py` checks the
 partner cards: each names when it runs, what you get and a proof, and the Sandcovery proof must match `showcase-data/corroboration/`. The proof
 lines say only what `README.md` says was run; change them together.
 
@@ -79,23 +81,41 @@ for a status, and dark "room" bands for code and the tour. The dashboard shares 
 
 ## The Stage and its two budgets
 
-The Stage is the animated replay of a recorded run (the work is planned in `stage-guide/`). It is built only with a flag, so the default build is byte for byte what it was before:
+The Stage is the animated replay of a recorded run, the section **Watch an agent work**. [STAGE.md](STAGE.md) says what it is, how it is
+rebuilt and what it does not claim; this section is only about how the site build carries it. It is part of the default build. The work was
+planned in `stage-guide/`.
 
 ```
-python scripts/build_site.py --with-stage                          # copies site/data/stage.json
-python scripts/build_site.py --with-stage --stage-data FILE        # copies another data file
+python scripts/build_site.py                          # the page with the Stage (the default)
+python scripts/build_site.py --no-stage               # the page without it, as it was before the Stage
+python scripts/build_site.py --stage-data FILE        # copies another Stage data file; not used with --no-stage
 ```
 
-With the flag the build adds `stage-loader.js`, `stage/stage.css`, `stage/stage.js`, `data/stage.json` (and `data/stage_script.json` and the files in `site/src/stage/assets/` when they exist), and fills the `#stage` shell from `site/src/partials/stage.html`. The CSS and JS are the files of `site/src/stage/css/` and `site/src/stage/js/` joined in filename order. The data files are copied, never regenerated. The loader (at most 2.5 KB) adds the stage's CSS and JS only when `#stage` is within one screen of the viewport or the visitor presses the button, so a visitor who never scrolls there downloads none of it.
+`--with-stage` is still accepted and does nothing, because the Stage is on by default; it cannot be given together with `--no-stage`. With
+the Stage the build adds `stage-loader.js`, `stage/stage.css`, `stage/stage.js`, `stage/scene.svg`, `data/stage.json` and
+`data/stage_script.json`, and fills the `#stage` shell from `site/src/partials/stage.html`. The CSS and JS are the files of
+`site/src/stage/css/` and `site/src/stage/js/` joined in filename order, with no minifying. The data files are copied, never regenerated: the
+showcase image is built without `demo/`, so `site/data/stage.json` is committed and `tests/test_stage_data_drift.py` fails when it differs from
+what `scripts/build_stage_data.py` makes. A missing `site/data/stage.json` stops the build with a message that says how to make it, or to build
+with `--no-stage`.
 
-There are two budgets, each held by a test:
+The loader (`site/src/stage-loader.js`, at most 2.5 KB) adds the Stage's CSS and JS only when `#stage` is within one screen of the viewport
+or the visitor presses the button, so a visitor who never scrolls there downloads none of it. A page built with `--no-stage` is the page as it
+was before the Stage, apart from the tour's heading ("Read it step by step").
 
-| What | Limit | Where |
-| --- | --- | --- |
-| Core site: everything except `stage/`, `data/stage*.json` and `social.png` | 400 KB | `core_size` in `tests/site_helpers.py`, used by three tests |
-| Stage: `stage/` and `data/stage*.json` | 800 KB (temporary, see the stage guide) | `tests/test_stage_static.py` |
+There are two budgets, each held by a test. The measured sizes are of the tree at commit `6a0fb3d`, without the social image:
 
-400 KB is the project's own guard, added with the first website (commit a00607a), not a limit of GitHub Pages or Render. The core page uses most of it, which is why the Stage lives in a separate folder with its own budget instead of in more core code. Do not raise the core number to make room for the Stage.
+| What | Limit | Measured | Where |
+| --- | --- | --- | --- |
+| Core site: everything except `stage/`, `data/stage*.json` and `social.png` | 400 KB | 382,637 bytes (378,703 with `--no-stage`) | `core_size` in `tests/site_helpers.py`, used by three tests and by `tests/test_stage_static.py` |
+| `styles.css` | 40 KB | 26,009 bytes | the site tests |
+| Stage: `stage/` and `data/stage*.json` | 800 KB (temporary) | 422,341 bytes | `tests/test_stage_static.py` |
+| Inside the Stage: `stage.js`, `stage.css`, `data/stage.json`, the loader | 400 KB (temporary), 100 KB (temporary), 150 KB, 2.5 KB | 216,205, 51,037, 123,490 and 1,957 bytes | `tests/test_stage_static.py` |
+
+400 KB is the project's own guard, added with the first website (commit a00607a), not a limit of GitHub Pages or Render. No reason for the exact
+number is recorded. The core page uses most of it, which is why the Stage lives in a separate folder with its own budget instead of in more core
+code. Drop a weight before you raise the core number, and do not raise it to make room for the Stage. The three limits marked temporary were
+raised in commit 6fd54e4 (the Stage total was 350 KB, then 420 KB); they can come down, as the sizes are about half.
 
 ## Evidence: refreshing the numbers
 
@@ -224,9 +244,11 @@ link in the page is relative so that the sub-path works. Each action in the work
 ```
 pytest tests/test_site_build.py tests/test_site_html.py tests/test_site_offline.py tests/test_site_data.py
 pytest tests/test_tour_data.py tests/test_tour_captions.py tests/test_tour_static.py
+pytest tests/test_stage_*.py                  # the Stage's parts, data, budgets and drift
 pytest -m browser          # needs: pip install playwright && playwright install chromium
 ```
 
 The browser tests load the built site over a local server in headless Chromium at several widths: no console errors, no failed or
 cross-origin request, no sideways scroll, a working theme toggle, menu, copy button and keyboard path, reduced motion respected, and a page that
-reads fully with JavaScript off. They are skipped when Playwright or its Chromium is missing.
+reads fully with JavaScript off. `tests/browser/test_stage_browser.py` does the same for the Stage (29 tests; see [STAGE.md](STAGE.md)). They are
+skipped when Playwright or its Chromium is missing.
