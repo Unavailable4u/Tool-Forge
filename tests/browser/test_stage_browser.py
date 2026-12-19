@@ -62,10 +62,18 @@ class _Quiet(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
 
+class _Server(http.server.ThreadingHTTPServer):
+    # The default listen backlog is 5. Chromium opens many parallel and speculative connections, and on Windows a full
+    # backlog is answered with ERR_CONNECTION_REFUSED (Linux just retries), so a page would lose a stylesheet or a script
+    # at random. A longer queue makes the test server behave the same on both.
+    request_queue_size = 128
+    daemon_threads = True
+
+
 @pytest.fixture(scope="module")
 def base_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
     dist = build_dist(tmp_path_factory.mktemp("stage-browser"))
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Quiet, directory=str(dist)))
+    server = _Server(("127.0.0.1", 0), functools.partial(_Quiet, directory=str(dist)))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
@@ -137,12 +145,19 @@ def open_stage(browser: Any, base_url: str) -> Iterator[Callable[..., Any]]:
         page.on(
             "console",
             lambda message: (
-                page.problems.append(f"console {message.type}: {message.text}")
+                # `location` carries the URL of a failed load, which the message text ("Failed to load resource") leaves out.
+                page.problems.append(
+                    f"console {message.type}: {message.text} [{message.location.get('url', '')}]"
+                )
                 if message.type in ("error", "warning")
                 else None
             ),
         )
         page.on("pageerror", lambda error: page.problems.append(f"pageerror: {error}"))
+        page.on(
+            "requestfailed",
+            lambda request: page.problems.append(f"requestfailed: {request.url} ({request.failure})"),
+        )
         page.on("request", lambda request: page.requests.append(request.url))
         page.add_init_script(COLLECT_VIOLATIONS)
         for script in init_scripts:
